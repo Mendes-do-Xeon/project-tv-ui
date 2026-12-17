@@ -279,7 +279,8 @@
     </div>
 
     <div class="keyboard-row">
-      <input id="textInput" type="text" placeholder="Digitar busca ou texto na TV..." />
+      <button class="btn btn-primary" id="voiceBtn" onclick="startVoice()" title="Comando de Voz">🎙</button>
+      <input id="textInput" type="text" placeholder="Fale ou digite (ex: YouTube Renato Garcia)..." />
       <button class="btn btn-primary" onclick="sendText()">Enviar</button>
     </div>
   </div>
@@ -320,8 +321,28 @@
     function sendText() {
       const inp = document.getElementById('textInput');
       if (!inp.value) return;
-      send('type_text', { text: inp.value });
+      send('voice', { text: inp.value });
       inp.value = '';
+    }
+    function startVoice() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) {
+        alert('Reconhecimento de voz não disponível neste WebView. Digite no campo ao lado e clique em Enviar.');
+        return;
+      }
+      const btn = document.getElementById('voiceBtn');
+      const rec = new SR();
+      rec.lang = 'pt-BR';
+      rec.interimResults = false;
+      btn.textContent = '🔴';
+      rec.onresult = (ev) => {
+        const transcript = ev.results[0][0].transcript;
+        document.getElementById('textInput').value = transcript;
+        send('voice', { text: transcript });
+      };
+      rec.onend = () => { btn.textContent = '🎙'; };
+      rec.onerror = () => { btn.textContent = '🎙'; };
+      rec.start();
     }
     document.getElementById('textInput').addEventListener('keydown', (e) => {
       if (e.key === 'Enter') sendText();

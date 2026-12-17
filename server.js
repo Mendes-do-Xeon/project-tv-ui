@@ -317,8 +317,82 @@ async function dispatchCDPKey(action) {
   });
 }
 
+async function handleVoiceCommand(rawText) {
+  const text = (rawText || '').trim();
+  const lower = text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  if (!lower) return;
+
+  if (lower.includes('aumentar volume') || lower.includes('sobe o volume') || lower.includes('mais volume')) return sendWinCmd('VOL_UP');
+  if (lower.includes('diminuir volume') || lower.includes('abaixar volume') || lower.includes('menos volume')) return sendWinCmd('VOL_DOWN');
+  if (lower.includes('mudo') || lower.includes('silenciar')) return sendWinCmd('VOL_MUTE');
+  if (lower === 'home' || lower.includes('inicio') || lower.includes('tela inicial')) return goHome();
+  if (lower === 'sair' || lower.includes('fechar tv')) return closeTVWindow();
+  if (lower === 'pausar' || lower === 'pause' || lower === 'play' || lower.includes('continuar')) {
+    return handleRemoteCommand({ cmd: 'play_pause' });
+  }
+  if (lower === 'voltar') return handleRemoteCommand({ cmd: 'back' });
+
+  // YouTube with search / channel
+  const ytMatch = lower.match(/youtube.*?(?:no canal d[oa]|canal d[oa]|pesquisar|buscar|coloca|ver|assistir)\s+(.+)/i)
+    || lower.match(/(?:pesquisar|buscar|procurar)\s+(.+?)\s+no youtube/i);
+  if (ytMatch && ytMatch[1]) {
+    const query = ytMatch[1].trim();
+    if (!cdpWs || cdpWs.readyState !== WebSocket.OPEN) await launchTVWindow();
+    await cdpSend('Emulation.setUserAgentOverride', { userAgent: YOUTUBE_TV_UA, platform: 'Linux' });
+    state.currentApp = 'youtube';
+    state.currentAppName = `YouTube • ${query}`;
+    await cdpSend('Page.navigate', { url: `https://www.youtube.com/tv#/search?q=${encodeURIComponent(query)}` });
+    broadcastState();
+    return;
+  }
+
+  // Netflix with search
+  const nfMatch = lower.match(/netflix.*?(?:pesquisar|buscar|assistir|ver|coloca)\s+(.+)/i)
+    || lower.match(/(?:pesquisar|buscar|assistir|ver)\s+(.+?)\s+na netflix/i);
+  if (nfMatch && nfMatch[1]) {
+    const query = nfMatch[1].trim();
+    if (!cdpWs || cdpWs.readyState !== WebSocket.OPEN) await launchTVWindow();
+    if (defaultUA) await cdpSend('Emulation.setUserAgentOverride', { userAgent: defaultUA });
+    state.currentApp = 'netflix';
+    state.currentAppName = `Netflix • ${query}`;
+    await cdpSend('Page.navigate', { url: `https://www.netflix.com/search?q=${encodeURIComponent(query)}` });
+    broadcastState();
+    return;
+  }
+
+  // Spotify with search
+  const spMatch = lower.match(/spotify.*?(?:tocar|pesquisar|buscar|ouvir)\s+(.+)/i);
+  if (spMatch && spMatch[1]) {
+    const query = spMatch[1].trim();
+    if (!cdpWs || cdpWs.readyState !== WebSocket.OPEN) await launchTVWindow();
+    if (defaultUA) await cdpSend('Emulation.setUserAgentOverride', { userAgent: defaultUA });
+    state.currentApp = 'spotify';
+    state.currentAppName = `Spotify • ${query}`;
+    await cdpSend('Page.navigate', { url: `https://open.spotify.com/search/${encodeURIComponent(query)}` });
+    broadcastState();
+    return;
+  }
+
+  // Direct app launches
+  if (lower.includes('youtube')) return openApp('youtube');
+  if (lower.includes('netflix')) return openApp('netflix');
+  if (lower.includes('disney')) return openApp('disney');
+  if (lower.includes('prime')) return openApp('prime');
+  if (lower.includes('max') || lower.includes('hbo')) return openApp('max');
+  if (lower.includes('spotify')) return openApp('spotify');
+
+  // Default fallback: search directly on YouTube TV
+  if (!cdpWs || cdpWs.readyState !== WebSocket.OPEN) await launchTVWindow();
+  await cdpSend('Emulation.setUserAgentOverride', { userAgent: YOUTUBE_TV_UA, platform: 'Linux' });
+  state.currentApp = 'youtube';
+  state.currentAppName = `YouTube • ${text}`;
+  await cdpSend('Page.navigate', { url: `https://www.youtube.com/tv#/search?q=${encodeURIComponent(text)}` });
+  broadcastState();
+}
+
 async function handleRemoteCommand(msg) {
   const { cmd, appId, text, dx, dy } = msg;
+  if (cmd === 'voice' && typeof text === 'string') return handleVoiceCommand(text);
   if (cmd === 'vol_up') return sendWinCmd('VOL_UP');
   if (cmd === 'vol_down') return sendWinCmd('VOL_DOWN');
   if (cmd === 'vol_mute') return sendWinCmd('VOL_MUTE');
