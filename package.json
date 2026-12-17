@@ -1,0 +1,14 @@
+{
+  "name": "pc-tvbox",
+  "version": "1.0.0",
+  "description": "Central de Mídia estilo TV Box para Windows com Modo TV (YouTube TV, Netflix, Disney+) e Controle Remoto pelo Celular via Wi-Fi",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "server-only": "node server.js --no-launch"
+  },
+  "dependencies": {
+    "qrcode": "^1.5.4",
+    "ws": "^8.18.0"
+  }
+}

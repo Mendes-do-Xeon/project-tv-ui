@@ -1,0 +1,5 @@
+node_modules/
+.tv-profile/
+android-remote/build/
+android-remote/debug.keystore
+public/custom-wallpaper.*

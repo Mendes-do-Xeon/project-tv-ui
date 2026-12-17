@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0b0f19" />
+  <title>PC TV Box Remote</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; }
+    body {
+      background: #0b0f19;
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 14px 16px 20px;
+      gap: 14px;
+      touch-action: manipulation;
+    }
+    .wrap {
+      width: 100%;
+      max-width: 400px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .status-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: #141b2d;
+      border: 1px solid #24304a;
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: #ef4444; }
+    .dot.ok { background: #22c55e; box-shadow: 0 0 10px #22c55e; }
+    .top-actions { display: flex; gap: 8px; }
+    .btn {
+      background: #172033;
+      color: #f8fafc;
+      border: 1px solid #283552;
+      border-radius: 16px;
+      font-weight: 700;
+      font-size: 14px;
+      padding: 12px 14px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.08s ease, background 0.12s ease;
+    }
+    .btn:active { transform: scale(0.94); background: #243252; }
+    .btn-danger { background: #3b1219; border-color: #7f1d1d; color: #fca5a5; }
+    .btn-danger:active { background: #5c1923; }
+    .btn-primary { background: #1d4ed8; border-color: #3b82f6; color: #fff; }
+
+    .apps-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .app-pill {
+      padding: 11px 8px;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,0.12);
+      font-size: 13px;
+      font-weight: 700;
+      color: #fff;
+      cursor: pointer;
+      text-align: center;
+    }
+    .app-pill:active { transform: scale(0.95); }
+
+    .mode-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: #111827;
+      border: 1px solid #24304a;
+      border-radius: 14px;
+      padding: 4px;
+      gap: 4px;
+    }
+    .tab {
+      background: transparent;
+      color: #94a3b8;
+      border: none;
+      border-radius: 10px;
+      padding: 9px;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .tab.active { background: #1e293b; color: #fff; }
+
+    .dpad-area {
+      display: grid;
+      grid-template-columns: 1fr 78px;
+      gap: 14px;
+      align-items: center;
+    }
+    .dpad {
+      width: 224px;
+      height: 224px;
+      margin: 0 auto;
+      position: relative;
+      border-radius: 50%;
+      background: radial-gradient(circle at center, #1b253b 0%, #111827 72%);
+      border: 2px solid #283552;
+      box-shadow: inset 0 4px 16px rgba(0,0,0,0.6), 0 12px 30px rgba(0,0,0,0.45);
+    }
+    .dpad button {
+      position: absolute;
+      background: transparent;
+      border: none;
+      color: #e2e8f0;
+      font-size: 22px;
+      font-weight: 800;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+    }
+    .dpad button:active { color: #38bdf8; transform: scale(0.9); }
+    .d-up    { top: 8px; left: 50%; transform: translateX(-50%); width: 64px; height: 58px; }
+    .d-down  { bottom: 8px; left: 50%; transform: translateX(-50%); width: 64px; height: 58px; }
+    .d-left  { left: 8px; top: 50%; transform: translateY(-50%); width: 58px; height: 64px; }
+    .d-right { right: 8px; top: 50%; transform: translateY(-50%); width: 58px; height: 64px; }
+    .d-ok {
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      width: 82px; height: 82px;
+      border-radius: 50%;
+      background: linear-gradient(145deg, #2563eb, #1d4ed8) !important;
+      border: 2px solid #60a5fa !important;
+      color: #fff !important;
+      font-size: 18px !important;
+      box-shadow: 0 6px 20px rgba(37, 99, 235, 0.5);
+    }
+    .d-ok:active { transform: translate(-50%, -50%) scale(0.92) !important; }
+
+    .vol-rocker {
+      display: flex;
+      flex-direction: column;
+      background: #141b2d;
+      border: 1px solid #283552;
+      border-radius: 22px;
+      overflow: hidden;
+      height: 224px;
+    }
+    .vol-rocker button {
+      flex: 1;
+      background: transparent;
+      border: none;
+      color: #f8fafc;
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
+      border-bottom: 1px solid #24304a;
+    }
+    .vol-rocker button:last-child { border-bottom: none; font-size: 13px; color: #94a3b8; }
+    .vol-rocker button:active { background: #1e293b; }
+
+    .touchpad-box {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .touchpad-box.active { display: flex; }
+    .pad-surface {
+      height: 200px;
+      border-radius: 20px;
+      background: linear-gradient(145deg, #131c2e, #0f1625);
+      border: 2px dashed #334155;
+      display: grid;
+      place-items: center;
+      color: #64748b;
+      font-size: 14px;
+      font-weight: 600;
+      touch-action: none;
+    }
+    .pad-btns { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+
+    .nav-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+    .media-row { display: grid; grid-template-columns: 1fr 1.3fr 1fr; gap: 10px; }
+    .keyboard-row { display: flex; gap: 8px; }
+    .keyboard-row input {
+      flex: 1;
+      background: #141b2d;
+      border: 1px solid #283552;
+      border-radius: 14px;
+      padding: 12px 14px;
+      color: #fff;
+      font-size: 15px;
+      outline: none;
+    }
+    .reopen-banner {
+      display: none;
+      width: 100%;
+    }
+    .reopen-banner.show { display: block; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div class="status-pill">
+        <span class="dot" id="dot"></span>
+        <span id="statusText">Conectando...</span>
+      </div>
+      <div class="top-actions">
+        <button class="btn" onclick="send('home')">HOME</button>
+        <button class="btn btn-danger" onclick="send('exit')">EXIT</button>
+      </div>
+    </div>
+
+    <div class="reopen-banner" id="reopenBanner">
+      <button class="btn btn-primary" style="width:100%" onclick="send('reopen')">Abrir Modo TV no PC</button>
+    </div>
+
+    <div class="apps-strip">
+      <button class="app-pill" style="background:#b80710" onclick="openApp('netflix')">Netflix</button>
+      <button class="app-pill" style="background:#cc0000" onclick="openApp('youtube')">YouTube TV</button>
+      <button class="app-pill" style="background:#0057d9" onclick="openApp('disney')">Disney+</button>
+      <button class="app-pill" style="background:#0073a8" onclick="openApp('prime')">Prime</button>
+      <button class="app-pill" style="background:#3c2ae6" onclick="openApp('max')">Max</button>
+      <button class="app-pill" style="background:#169c46" onclick="openApp('spotify')">Spotify</button>
+    </div>
+
+    <div class="mode-tabs">
+      <button class="tab active" id="tabDpad" onclick="setMode('dpad')">Controle TV</button>
+      <button class="tab" id="tabPad" onclick="setMode('pad')">Touchpad Mouse</button>
+    </div>
+
+    <div class="dpad-area" id="dpadArea">
+      <div class="dpad">
+        <button class="d-up" onclick="send('up')">▲</button>
+        <button class="d-down" onclick="send('down')">▼</button>
+        <button class="d-left" onclick="send('left')">◄</button>
+        <button class="d-right" onclick="send('right')">►</button>
+        <button class="d-ok" onclick="send('ok')">OK</button>
+      </div>
+      <div class="vol-rocker">
+        <button onclick="send('vol_up')">VOL +</button>
+        <button onclick="send('vol_down')">VOL -</button>
+        <button onclick="send('vol_mute')">MUDO</button>
+      </div>
+    </div>
+
+    <div class="touchpad-box" id="touchpadBox">
+      <div class="pad-surface" id="padSurface">Arraste para mover • Toque para clicar</div>
+      <div class="pad-btns">
+        <button class="btn" onclick="send('mouse_click')">Clique</button>
+        <button class="btn" onclick="send('mouse_scroll', { dy: 240 })">▲ Rolar</button>
+        <button class="btn" onclick="send('mouse_scroll', { dy: -240 })">▼ Rolar</button>
+      </div>
+    </div>
+
+    <div class="nav-row">
+      <button class="btn" onclick="send('back')">↩ VOLTAR</button>
+      <button class="btn" onclick="send('home')">⌂ HOME</button>
+      <button class="btn btn-danger" onclick="send('exit')">⏻ EXIT</button>
+    </div>
+
+    <div class="media-row">
+      <button class="btn" onclick="send('rewind')">⏪ -10s</button>
+      <button class="btn btn-primary" onclick="send('play_pause')">⏯ PLAY / PAUSE</button>
+      <button class="btn" onclick="send('forward')">+10s ⏩</button>
+    </div>
+
+    <div class="keyboard-row">
+      <input id="textInput" type="text" placeholder="Digitar busca ou texto na TV..." />
+      <button class="btn btn-primary" onclick="sendText()">Enviar</button>
+    </div>
+  </div>
+
+  <script>
+    let ws = null;
+    function vib(ms = 18) { if (navigator.vibrate) navigator.vibrate(ms); }
+
+    function connect() {
+      const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+      ws = new WebSocket(`${proto}://${location.host}/ws`);
+      ws.onopen = () => {
+        ws.send(JSON.stringify({ type: 'register', role: 'remote' }));
+        document.getElementById('dot').classList.add('ok');
+        document.getElementById('statusText').textContent = 'Conectado';
+      };
+      ws.onmessage = (ev) => {
+        const msg = JSON.parse(ev.data);
+        if (msg.type === 'state' && msg.state) {
+          document.getElementById('statusText').textContent = `Conectado • ${msg.state.currentAppName}`;
+          document.getElementById('reopenBanner').classList.toggle('show', !msg.state.tvOpen);
+        }
+      };
+      ws.onclose = () => {
+        document.getElementById('dot').classList.remove('ok');
+        document.getElementById('statusText').textContent = 'Reconectando...';
+        setTimeout(connect, 1500);
+      };
+    }
+
+    function send(cmd, extra = {}) {
+      vib();
+      if (ws && ws.readyState === 1) {
+        ws.send(JSON.stringify({ type: 'cmd', cmd, ...extra }));
+      }
+    }
+    function openApp(appId) { send('open_app', { appId }); }
+    function sendText() {
+      const inp = document.getElementById('textInput');
+      if (!inp.value) return;
+      send('type_text', { text: inp.value });
+      inp.value = '';
+    }
+    document.getElementById('textInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') sendText();
+    });
+
+    function setMode(m) {
+      document.getElementById('tabDpad').classList.toggle('active', m === 'dpad');
+      document.getElementById('tabPad').classList.toggle('active', m === 'pad');
+      document.getElementById('dpadArea').style.display = m === 'dpad' ? 'grid' : 'none';
+      document.getElementById('touchpadBox').classList.toggle('active', m === 'pad');
+    }
+
+    // Touchpad gestures
+    const pad = document.getElementById('padSurface');
+    let lastX = 0, lastY = 0, moved = false;
+    pad.addEventListener('touchstart', (e) => {
+      const t = e.touches[0];
+      lastX = t.clientX; lastY = t.clientY; moved = false;
+    }, { passive: true });
+    pad.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      const t = e.touches[0];
+      const dx = (t.clientX - lastX) * 2.1;
+      const dy = (t.clientY - lastY) * 2.1;
+      lastX = t.clientX; lastY = t.clientY;
+      if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
+        moved = true;
+        if (ws && ws.readyState === 1) {
+          ws.send(JSON.stringify({ type: 'cmd', cmd: 'mouse_move', dx, dy }));
+        }
+      }
+    }, { passive: false });
+    pad.addEventListener('touchend', () => {
+      if (!moved) send('mouse_click');
+    });
+
+    connect();
+  </script>
+</body>
+</html>
