@@ -11,9 +11,11 @@ const PORT = 3740;
 const CDP_PORT = 9229;
 const NO_LAUNCH = process.argv.includes('--no-launch');
 const EMBEDDED = process.argv.includes('--embedded');
-const PROFILE_DIR = path.join(__dirname, '.tv-profile');
+const DATA_DIR = path.join(process.env.LOCALAPPDATA || __dirname, 'ProjectTVUI');
+fs.mkdirSync(DATA_DIR, { recursive: true });
+const PROFILE_DIR = path.join(DATA_DIR, 'tv-profile');
 const PUBLIC_DIR = path.join(__dirname, 'public');
-const APPS_FILE = path.join(__dirname, 'apps.json');
+const APPS_FILE = path.join(DATA_DIR, 'apps.json');
 const TV_NAV_SCRIPT = fs.readFileSync(path.join(PUBLIC_DIR, 'tv-nav.js'), 'utf8');
 
 const YOUTUBE_TV_UA =
@@ -478,10 +480,10 @@ const server = http.createServer(async (req, res) => {
     state.localIP = getLocalIP();
     const remoteUrl = `http://${state.localIP}:${PORT}/remote`;
     const apkUrl = `http://${state.localIP}:${PORT}/download/tvbox-remote.apk`;
-    const qrSvg = await QRCode.toString(apkUrl, { type: 'svg', margin: 1, width: 180 });
-    const wpFile = fs.readdirSync(PUBLIC_DIR).find(f => f.startsWith('custom-wallpaper.'));
+    const qrSvg = await QRCode.toString(remoteUrl, { type: 'svg', margin: 1, width: 180 });
+    const wpFile = fs.readdirSync(DATA_DIR).find(f => f.startsWith('custom-wallpaper.'));
     const wallpaper = wpFile
-      ? { url: '/' + wpFile + '?t=' + Date.now(), isVideo: /\.(mp4|webm|ogg)$/i.test(wpFile) }
+      ? { url: '/user-wallpaper/' + wpFile + '?t=' + Date.now(), isVideo: /\.(mp4|webm|ogg)$/i.test(wpFile) }
       : null;
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
     return res.end(JSON.stringify({ ...state, remoteUrl, apkUrl, qrSvg, apps: APPS, wallpaper }));
@@ -522,8 +524,8 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (urlPath === '/api/wallpaper' && req.method === 'DELETE') {
-    for (const f of fs.readdirSync(PUBLIC_DIR)) {
-      if (f.startsWith('custom-wallpaper.')) fs.unlinkSync(path.join(PUBLIC_DIR, f));
+    for (const f of fs.readdirSync(DATA_DIR)) {
+      if (f.startsWith('custom-wallpaper.')) fs.unlinkSync(path.join(DATA_DIR, f));
     }
     res.writeHead(200, { 'Content-Type': 'application/json' });
     return res.end(JSON.stringify({ ok: true }));
@@ -534,19 +536,29 @@ const server = http.createServer(async (req, res) => {
     const chunks = [];
     req.on('data', c => chunks.push(c));
     req.on('end', () => {
-      for (const f of fs.readdirSync(PUBLIC_DIR)) {
-        if (f.startsWith('custom-wallpaper.')) fs.unlinkSync(path.join(PUBLIC_DIR, f));
+      for (const f of fs.readdirSync(DATA_DIR)) {
+        if (f.startsWith('custom-wallpaper.')) fs.unlinkSync(path.join(DATA_DIR, f));
       }
       const filename = 'custom-wallpaper' + (ext.startsWith('.') ? ext : '.' + ext);
-      fs.writeFileSync(path.join(PUBLIC_DIR, filename), Buffer.concat(chunks));
+      fs.writeFileSync(path.join(DATA_DIR, filename), Buffer.concat(chunks));
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({
         ok: true,
-        url: '/' + filename + '?t=' + Date.now(),
+        url: '/user-wallpaper/' + filename + '?t=' + Date.now(),
         isVideo: /\.(mp4|webm|ogg)$/i.test(filename)
       }));
     });
     return;
+  }
+
+  if (urlPath.startsWith('/user-wallpaper/')) {
+    const wpName = path.basename(urlPath);
+    const wpPath = path.join(DATA_DIR, wpName);
+    if (fs.existsSync(wpPath)) {
+      const ext = path.extname(wpPath);
+      res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream' });
+      return fs.createReadStream(wpPath).pipe(res);
+    }
   }
 
   if (urlPath === '/download/tvbox-remote.apk') {

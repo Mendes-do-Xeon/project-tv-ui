@@ -114,11 +114,13 @@ namespace ProjectTVUI
         private void StartBackendServer()
         {
             KillPort3740();
+            string bundledNode = Path.Combine(appDir, "node.exe");
+            string nodeExe = File.Exists(bundledNode) ? bundledNode : "node";
             serverProc = new Process
             {
                 StartInfo = new ProcessStartInfo
                 {
-                    FileName = "node",
+                    FileName = nodeExe,
                     Arguments = "\"" + Path.Combine(appDir, "server.js") + "\" --embedded",
                     WorkingDirectory = appDir,
                     CreateNoWindow = true,
@@ -162,7 +164,11 @@ namespace ProjectTVUI
                     "--remote-debugging-port=9229 --autoplay-policy=no-user-gesture-required"
                 );
 
-                string profileDir = Path.Combine(appDir, ".tv-profile");
+                string localData = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "ProjectTVUI"
+                );
+                string profileDir = Path.Combine(localData, "tv-profile");
                 Directory.CreateDirectory(profileDir);
 
                 var env = await CoreWebView2Environment.CreateAsync(null, profileDir);

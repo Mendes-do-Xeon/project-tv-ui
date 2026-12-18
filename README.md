@@ -1,15 +1,19 @@
 # Project TV UI
 
-Central de mídia estilo **Google TV** para Windows com controle remoto Android (APK) via Wi-Fi / USB e descoberta automática na rede.
+Central de mídia estilo **Google TV** para Windows com controle remoto pelo celular (PWA instantâneo + APK Android) e descoberta automática na rede.
 
-## O que está incluído
-- **`ProjectTVUI.exe`**: aplicativo nativo Windows (WebView2 com DRM PlayReady oficial, tela cheia sem bordas, ícone único agrupado na barra de tarefas e zero janela de CMD).
-- **Interface Google TV**: Hero cinematográfico em HD, abas `Início`, `Filmes`, `Séries`, `Apps`, ícones circulares oficiais (Netflix, YouTube Modo TV 4K, Disney+, Prime Video, Max, Spotify), busca por voz, gaveta lateral de Configurações (`⚙`), papel de parede (foto ou vídeo), botão `+` para adicionar apps (Stremio, Crunchyroll, Globoplay, Twitch, etc.) e Versículo Bíblico Diário.
-- **`ProjectTV-Remote-v2.0.apk`**: controle remoto Android com descoberta automática via UDP (porta `3741`), D-Pad, Voltar, Home, Exit, Play/Pause, `-10s/+10s`, volume real do Windows (inclusive pelos botões físicos do celular), touchpad, teclado remoto e busca por voz nativa do Android (`🎙`).
+## Instalação no Windows (estilo Steam — 1 arquivo `.exe`)
+1. Baixe **`ProjectTVUI-Setup-v3.0.exe`** na aba **[Releases](https://github.com/Mendes-do-Xeon/project-tv-ui/releases/latest)**.
+2. Dê dois cliques no instalador:
+   - Se o **Windows SmartScreen** exibir *"O Windows protegeu o computador"* (comum em apps independentes sem certificado comercial pago), clique em **Mais informações → Executar assim mesmo**.
+   - Permita a instalação (UAC), escolha a pasta de destino e clique em **Instalar**.
+3. **Pronto!** O instalador já embute o **Node.js**, libera o **Firewall do Windows** automaticamente (portas `3740/TCP` e `3741/UDP`), cria os atalhos na Área de Trabalho e Menu Iniciar e já abre o **Project TV UI** com a nova tela de abertura cinematográfica.
 
-## Como usar em outro PC (Windows)
-1. Baixe **`Project-TV-UI-Windows-v2.0.zip`** na aba **Releases** e extraia em qualquer pasta.
-2. Certifique-se de ter o **Node.js** instalado no PC.
-3. Abra **`ProjectTVUI.exe`** (você pode fixá-lo na barra de tarefas ou criar um atalho na Área de Trabalho; `F11` alterna tela cheia/janela).
-4. Se o Windows Firewall bloquear o celular na rede Wi-Fi, execute **`permitir-rede-local.bat`** como administrador.
-5. Instale **`ProjectTV-Remote-v2.0.apk`** no celular Android (ou escaneie o QR Code em `⚙ Configurações`) na mesma rede Wi-Fi.
+## Controle Remoto no Celular (Samsung S24 Ultra / Android / iPhone)
+### Opção 1 — Sem bloqueio de APK (Recomendado para S24 Ultra / One UI 8.5 / iPhone)
+1. No **Project TV UI**, abra a engrenagem **⚙ Configurações** no canto superior direito.
+2. Aponte a câmera do celular para o **QR Code** (mesma rede Wi-Fi).
+3. No navegador do celular, toque em **"Adicionar à tela inicial"** / **"Instalar aplicativo"** — ele vira um app em tela cheia com ícone próprio, **sem nenhum bloqueio de APK ou Bloqueador Automático da Samsung**.
+
+### Opção 2 — APK Android Nativo
+- Baixe **`ProjectTV-Remote-v3.0.apk`** na aba Releases (em celulares Samsung com One UI 7/8+, pode ser necessário desativar temporariamente o *Bloqueador Automático* em *Configurações → Segurança e privacidade* para instalar APKs fora da Play Store).

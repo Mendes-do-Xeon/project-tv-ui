@@ -1,5 +1,8 @@
 node_modules/
 .tv-profile/
+staging/
+dist/
+node.exe
 android-remote/build/
 android-remote/debug.keystore
 public/custom-wallpaper.*

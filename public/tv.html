@@ -26,6 +26,107 @@
       position: relative;
     }
 
+    /* Optical Cinema OLED Black Startup Splash */
+    @keyframes optScanLine {
+      0%   { transform: scaleX(0); opacity: 0; }
+      18%  { transform: scaleX(1); opacity: 1; }
+      52%  { transform: scaleX(1); opacity: 0.9; height: 1.5px; }
+      72%  { transform: scaleX(1.06); opacity: 0; height: 1px; }
+      100% { transform: scaleX(1.06); opacity: 0; }
+    }
+    @keyframes optGateReveal {
+      0%, 22% { clip-path: inset(50% 0 50% 0); opacity: 0; transform: scale(1.06); filter: blur(6px); }
+      56%     { clip-path: inset(0% 0 0% 0); opacity: 1; transform: scale(1.008); filter: blur(0px); }
+      100%    { clip-path: inset(0% 0 0% 0); opacity: 1; transform: scale(1); filter: blur(0px); }
+    }
+    @keyframes optGlint {
+      0%, 42% { transform: translateX(-140%) skewX(-20deg); opacity: 0; }
+      55%     { opacity: 0.55; }
+      78%     { transform: translateX(220%) skewX(-20deg); opacity: 0; }
+      100%    { transform: translateX(220%) skewX(-20deg); opacity: 0; }
+    }
+    @keyframes optLed {
+      0%, 30% { opacity: 0; transform: scale(0.4); }
+      55%     { opacity: 1; transform: scale(1); }
+      100%    { opacity: 1; transform: scale(1); }
+    }
+    #tvSplash {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: #000000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      opacity: 1;
+      transition: opacity 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #tvSplash.fade-out {
+      opacity: 0;
+      pointer-events: none;
+    }
+    #tvSplash .s-line {
+      position: absolute;
+      width: 44%;
+      height: 1.5px;
+      background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.95) 20%, #ffffff 50%, rgba(255,255,255,0.95) 80%, transparent 100%);
+      animation: optScanLine 1.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    #tvSplash .s-mark {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 18px;
+      padding: 16px 20px;
+      overflow: hidden;
+      animation: optGateReveal 1.65s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    #tvSplash .s-glint {
+      position: absolute;
+      inset: 0;
+      width: 42%;
+      background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.28) 50%, transparent 100%);
+      animation: optGlint 1.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      pointer-events: none;
+    }
+    #tvSplash .s-led {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #e50914;
+      animation: optLed 1.5s ease forwards;
+    }
+    #tvSplash .s-word {
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI Variable', system-ui, sans-serif;
+      font-size: 52px;
+      font-weight: 300;
+      letter-spacing: 0.22em;
+      color: #f4f4f5;
+      text-transform: uppercase;
+    }
+    #tvSplash .s-tv {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: #f4f4f5;
+      color: #000000;
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI Variable', system-ui, sans-serif;
+      font-size: 26px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      padding: 6px 14px;
+      border-radius: 7px;
+    }
+    body.splash-active .tv-canvas,
+    body.splash-active header {
+      opacity: 0;
+      transform: scale(0.985);
+    }
+    .tv-canvas, header {
+      transition: opacity 0.5s cubic-bezier(0.22, 1, 0.36, 1), transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
     /* Full-bleed Google TV Hero Backdrop Layer */
     .backdrop-stage {
       position: fixed;
@@ -673,7 +774,18 @@
     }
   </style>
 </head>
-<body>
+<body class="splash-active">
+  <!-- Optical Cinema OLED Startup Splash -->
+  <div id="tvSplash">
+    <div class="s-line"></div>
+    <div class="s-mark">
+      <div class="s-glint"></div>
+      <span class="s-led"></span>
+      <span class="s-word">Project</span>
+      <span class="s-tv">TV</span>
+    </div>
+  </div>
+
   <!-- Custom user wallpaper (when uploaded) -->
   <img id="customBgImg" alt="" />
   <video id="customBgVideo" autoplay loop muted playsinline></video>
@@ -776,9 +888,10 @@
       <div class="qr-row">
         <div class="qr-box" id="qrBox"></div>
         <div style="display:flex;flex-direction:column;gap:6px;min-width:0;">
-          <div style="font-size:13.5px;color:#e8eaed;font-weight:600;">Baixar APK no Android</div>
-          <div style="font-size:12px;color:#9aa0a6;word-break:break-all;" id="apkUrl"></div>
-          <div style="font-size:11.5px;color:#60a5fa;word-break:break-all;" id="remoteUrl"></div>
+          <div style="font-size:13.5px;color:#e8eaed;font-weight:600;">Controle Instantâneo (sem bloqueio APK)</div>
+          <div style="font-size:11.5px;color:#9aa0a6;">Escaneie no S24/Android/iPhone e toque em "Adicionar à tela inicial":</div>
+          <div style="font-size:12px;color:#60a5fa;word-break:break-all;" id="remoteUrl"></div>
+          <div style="font-size:11px;color:#9aa0a6;word-break:break-all;" id="apkUrl"></div>
         </div>
       </div>
     </div>
@@ -1426,6 +1539,109 @@
       };
       ws.onclose = () => setTimeout(connectWS, 1500);
     }
+
+    function playPrismStartupAudio() {
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        const ac = new AC();
+        if (ac.state === 'suspended') ac.resume().catch(() => {});
+        const now = ac.currentTime;
+
+        const rLen = Math.floor(ac.sampleRate * 2.2);
+        const rBuf = ac.createBuffer(2, rLen, ac.sampleRate);
+        for (let ch = 0; ch < 2; ch++) {
+          const d = rBuf.getChannelData(ch);
+          for (let i = 0; i < rLen; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / rLen, 3.1);
+        }
+        const conv = ac.createConvolver();
+        conv.buffer = rBuf;
+
+        const master = ac.createGain();
+        master.gain.setValueAtTime(0.46, now);
+        master.connect(ac.destination);
+
+        const wet = ac.createGain();
+        wet.gain.setValueAtTime(0.32, now);
+        conv.connect(wet);
+        wet.connect(master);
+
+        const clickBuf = ac.createBuffer(1, Math.floor(ac.sampleRate * 0.018), ac.sampleRate);
+        const cd = clickBuf.getChannelData(0);
+        for (let i = 0; i < cd.length; i++) cd[i] = (Math.random() * 2 - 1) * Math.exp(-i / 110);
+        const clickSrc = ac.createBufferSource();
+        clickSrc.buffer = clickBuf;
+        const clickFilter = ac.createBiquadFilter();
+        clickFilter.type = 'bandpass';
+        clickFilter.frequency.value = 1850;
+        const clickGain = ac.createGain();
+        clickGain.gain.value = 0.24;
+        clickSrc.connect(clickFilter); clickFilter.connect(clickGain); clickGain.connect(master);
+        clickSrc.start(now + 0.04);
+
+        const sub = ac.createOscillator();
+        const subG = ac.createGain();
+        const subF = ac.createBiquadFilter();
+        sub.type = 'sine';
+        sub.frequency.setValueAtTime(55.0, now + 0.06);
+        sub.frequency.exponentialRampToValueAtTime(73.42, now + 0.55);
+        subF.type = 'lowpass';
+        subF.frequency.value = 190;
+        subG.gain.setValueAtTime(0.0001, now + 0.06);
+        subG.gain.linearRampToValueAtTime(0.62, now + 0.22);
+        subG.gain.exponentialRampToValueAtTime(0.0008, now + 1.85);
+        sub.connect(subF); subF.connect(subG); subG.connect(master);
+        sub.start(now + 0.06);
+        sub.stop(now + 1.9);
+
+        const voices = [
+          { t: 0.34, f: 293.66, pan: -0.45, amp: 0.14 },
+          { t: 0.38, f: 440.00, pan: 0.45,  amp: 0.12 },
+          { t: 0.58, f: 369.99, pan: -0.22, amp: 0.11 },
+          { t: 0.62, f: 659.25, pan: 0.25,  amp: 0.09 }
+        ];
+        voices.forEach(v => {
+          const osc = ac.createOscillator();
+          const g = ac.createGain();
+          osc.type = 'triangle';
+          const lp = ac.createBiquadFilter();
+          lp.type = 'lowpass';
+          lp.frequency.setValueAtTime(2200, now + v.t);
+          lp.frequency.exponentialRampToValueAtTime(720, now + v.t + 1.5);
+          osc.frequency.setValueAtTime(v.f, now + v.t);
+          g.gain.setValueAtTime(0.0001, now + v.t);
+          g.gain.linearRampToValueAtTime(v.amp, now + v.t + 0.04);
+          g.gain.exponentialRampToValueAtTime(0.0005, now + v.t + 1.65);
+          osc.connect(lp); lp.connect(g);
+          if (ac.createStereoPanner) {
+            const p = ac.createStereoPanner();
+            p.pan.setValueAtTime(v.pan, now + v.t);
+            g.connect(p); p.connect(master); p.connect(conv);
+          } else {
+            g.connect(master); g.connect(conv);
+          }
+          osc.start(now + v.t);
+          osc.stop(now + v.t + 1.7);
+        });
+      } catch {}
+    }
+
+    (function runStartupSplash() {
+      const splash = document.getElementById('tvSplash');
+      if (!splash) return;
+      if (sessionStorage.getItem('projectTvSplashShown')) {
+        splash.remove();
+        document.body.classList.remove('splash-active');
+        return;
+      }
+      sessionStorage.setItem('projectTvSplashShown', '1');
+      playPrismStartupAudio();
+      setTimeout(() => {
+        splash.classList.add('fade-out');
+        document.body.classList.remove('splash-active');
+        setTimeout(() => splash.remove(), 550);
+      }, 1950);
+    })();
 
     fetch('/api/info')
       .then(r => r.json())
