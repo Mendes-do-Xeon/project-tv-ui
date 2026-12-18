@@ -3,7 +3,73 @@
   const host = location.hostname || '';
   const path = location.pathname || '';
   if (host === '127.0.0.1' || host === 'localhost') return;
-  if (host.includes('youtube.com') && path.startsWith('/tv')) return;
+
+  // YouTube TV Enhancer: HD Thumbnails + Built-in Microphone Button
+  if (host.includes('youtube.com') && path.startsWith('/tv')) {
+    window.__PC_TVBOX_NAV_INSTALLED__ = true;
+
+    const upgradeUrl = (u) => {
+      if (!u || typeof u !== 'string') return u;
+      if (u.includes('i.ytimg.com/vi/') && /\/(hqdefault|mqdefault|default)\.jpg/.test(u)) {
+        return u.replace(/\/(hqdefault|mqdefault|default)\.jpg/, '/sddefault.jpg');
+      }
+      return u;
+    };
+
+    const upgradeThumbs = () => {
+      document.querySelectorAll('img').forEach(img => {
+        if (img.src && img.src.includes('i.ytimg.com/vi/')) {
+          const next = upgradeUrl(img.src);
+          if (next !== img.src) img.src = next;
+        }
+      });
+      document.querySelectorAll('[style*="i.ytimg.com"]').forEach(el => {
+        const bg = el.style.backgroundImage;
+        if (bg) {
+          const next = upgradeUrl(bg);
+          if (next !== bg) el.style.backgroundImage = next;
+        }
+      });
+    };
+
+    const obs = new MutationObserver(upgradeThumbs);
+    obs.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['src', 'style'] });
+    setInterval(upgradeThumbs, 1800);
+
+    // Floating Microphone Voice Search Button inside YouTube TV
+    const micBtn = document.createElement('button');
+    micBtn.id = '__tvbox_yt_mic';
+    micBtn.textContent = '🎙 Pesquisar por Voz';
+    Object.assign(micBtn.style, {
+      position: 'fixed', top: '22px', right: '28px', zIndex: '2147483647',
+      background: 'rgba(20, 24, 34, 0.86)', color: '#fff', border: '1px solid rgba(255,255,255,0.22)',
+      borderRadius: '999px', padding: '10px 18px', fontSize: '15px', fontWeight: '700',
+      fontFamily: 'Segoe UI, sans-serif', cursor: 'pointer', backdropFilter: 'blur(12px)'
+    });
+    micBtn.onclick = () => {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) return;
+      const rec = new SR();
+      rec.lang = 'pt-BR';
+      micBtn.textContent = '🔴 Ouvindo...';
+      rec.onresult = (ev) => {
+        const q = ev.results[0][0].transcript;
+        location.href = `https://www.youtube.com/tv#/search?q=${encodeURIComponent(q)}`;
+      };
+      rec.onend = () => { micBtn.textContent = '🎙 Pesquisar por Voz'; };
+      rec.onerror = () => { micBtn.textContent = '🎙 Pesquisar por Voz'; };
+      rec.start();
+    };
+    const attachMic = () => {
+      if (document.body && !document.getElementById('__tvbox_yt_mic')) {
+        document.body.appendChild(micBtn);
+      }
+    };
+    setTimeout(attachMic, 800);
+    setInterval(attachMic, 2500);
+    return;
+  }
+
   window.__PC_TVBOX_NAV_INSTALLED__ = true;
 
   const style = document.createElement('style');

@@ -280,8 +280,8 @@
 
     <div class="keyboard-row">
       <button class="btn btn-primary" id="voiceBtn" onclick="startVoice()" title="Comando de Voz">🎙</button>
-      <input id="textInput" type="text" placeholder="Fale ou digite (ex: YouTube Renato Garcia)..." />
-      <button class="btn btn-primary" onclick="sendText()">Enviar</button>
+      <input id="textInput" type="text" placeholder="Digitar e-mail, senha ou busca na TV..." />
+      <button class="btn btn-primary" onclick="sendText()">Digitar</button>
     </div>
   </div>
 
@@ -321,13 +321,22 @@
     function sendText() {
       const inp = document.getElementById('textInput');
       if (!inp.value) return;
-      send('voice', { text: inp.value });
+      send('type_text', { text: inp.value });
       inp.value = '';
     }
+    window.onNativeVoice = function(text) {
+      document.getElementById('textInput').value = text;
+      send('voice', { text });
+    };
     function startVoice() {
+      if (window.AndroidBridge && window.AndroidBridge.startVoice) {
+        vib(25);
+        window.AndroidBridge.startVoice();
+        return;
+      }
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SR) {
-        alert('Reconhecimento de voz não disponível neste WebView. Digite no campo ao lado e clique em Enviar.');
+        alert('Use o app Project TV UI no Android para comando de voz nativo, ou digite no campo ao lado.');
         return;
       }
       const btn = document.getElementById('voiceBtn');

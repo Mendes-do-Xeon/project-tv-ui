@@ -6,19 +6,52 @@
   <title>Project TV UI</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    :root {
+      --bg: #0c0c0f;
+      --surface: #18191e;
+      --surface-hover: #25272e;
+      --text: #f1f3f4;
+      --muted: #9aa0a6;
+      --pill: rgba(255, 255, 255, 0.11);
+      --pill-border: rgba(255, 255, 255, 0.08);
+      --ease-tv: cubic-bezier(0.2, 0, 0, 1);
+    }
     body {
-      background: #0b0e17;
-      color: #f8fafc;
-      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI Variable', 'Segoe UI', Roboto, system-ui, -apple-system, sans-serif;
       height: 100vh;
       width: 100vw;
       overflow: hidden;
-      display: flex;
-      flex-direction: column;
       position: relative;
     }
 
-    /* Custom Photo / Video Wallpaper */
+    /* Full-bleed Google TV Hero Backdrop Layer */
+    .backdrop-stage {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 74vh;
+      z-index: 0;
+      overflow: hidden;
+      pointer-events: none;
+    }
+    .backdrop-img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: 65% 22%;
+      opacity: 0;
+      transform: scale(1.03);
+      transition: opacity 0.65s ease, transform 6s ease-out;
+    }
+    .backdrop-img.active {
+      opacity: 0.92;
+      transform: scale(1);
+    }
     #customBgImg, #customBgVideo {
       position: fixed;
       inset: 0;
@@ -27,602 +60,1315 @@
       object-fit: cover;
       z-index: 0;
       display: none;
-      opacity: 0.42;
+      opacity: 0.48;
       pointer-events: none;
     }
-
-    /* Authentic Google TV ambient spotlight backdrop */
-    .hero-bg {
+    /* Exact Google TV dual directional vignette */
+    .backdrop-scrim-h {
       position: fixed;
       inset: 0;
-      background:
-        radial-gradient(ellipse 68% 62% at 74% 26%, var(--hero-accent, rgba(99, 102, 241, 0.48)) 0%, transparent 64%),
-        radial-gradient(ellipse 52% 48% at 22% 14%, rgba(30, 58, 138, 0.34) 0%, transparent 58%),
-        linear-gradient(180deg, rgba(11, 14, 23, 0.15) 0%, rgba(11, 14, 23, 0.72) 58%, #0b0e17 88%);
-      transition: background 0.55s ease;
-      pointer-events: none;
       z-index: 1;
+      pointer-events: none;
+      background: linear-gradient(
+        90deg,
+        #0c0c0f 0%,
+        #0c0c0f 18%,
+        rgba(12, 12, 15, 0.88) 38%,
+        rgba(12, 12, 15, 0.36) 62%,
+        rgba(12, 12, 15, 0.14) 85%,
+        rgba(12, 12, 15, 0.25) 100%
+      );
+    }
+    .backdrop-scrim-v {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      background: linear-gradient(
+        180deg,
+        rgba(12, 12, 15, 0.58) 0%,
+        rgba(12, 12, 15, 0.08) 18%,
+        rgba(12, 12, 15, 0.08) 46%,
+        rgba(12, 12, 15, 0.84) 68%,
+        #0c0c0f 82%
+      );
     }
 
-    /* Google TV Top Pill Bar */
+    /* Authentic Google TV Top Navigation Bar */
     header {
-      position: relative;
-      z-index: 5;
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 20;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 24px 52px 10px;
+      padding: 22px 54px 12px;
+      background: linear-gradient(180deg, rgba(12,12,15,0.72) 0%, transparent 100%);
     }
     .gtv-left {
       display: flex;
       align-items: center;
-      gap: 14px;
+      gap: 12px;
     }
-    .avatar {
-      width: 42px;
-      height: 42px;
-      border-radius: 50%;
-      background: linear-gradient(135deg, #3b82f6, #8b5cf6);
-      display: grid;
-      place-items: center;
-      font-weight: 800;
-      font-size: 16px;
-      color: #fff;
-      border: 2px solid rgba(255,255,255,0.28);
-      box-shadow: 0 4px 14px rgba(0,0,0,0.4);
-    }
-    .pill-group {
-      display: flex;
-      align-items: center;
-      gap: 4px;
-      background: rgba(255, 255, 255, 0.09);
-      border: 1px solid rgba(255, 255, 255, 0.11);
-      backdrop-filter: blur(20px);
-      padding: 5px;
-      border-radius: 999px;
-    }
-    .pill-item {
-      padding: 8px 18px;
-      border-radius: 999px;
-      font-size: 15px;
-      font-weight: 600;
-      color: #cbd5e1;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      transition: all 0.18s ease;
-    }
-    .pill-item.active {
-      background: #f8fafc;
-      color: #0b0e17;
-    }
-    .pill-item.focused {
-      background: #ffffff;
-      color: #0b0e17;
-      transform: scale(1.07);
-      box-shadow: 0 6px 20px rgba(255,255,255,0.28);
-    }
-    .pill-icon-btn {
+    .profile-avatar {
       width: 38px;
       height: 38px;
       border-radius: 50%;
-      background: transparent;
-      border: none;
-      color: #e2e8f0;
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+      border: 2px solid rgba(255, 255, 255, 0.35);
       display: grid;
       place-items: center;
+      font-size: 14px;
+      font-weight: 700;
+      color: #fff;
       cursor: pointer;
-      transition: all 0.18s ease;
     }
-    .pill-icon-btn.focused, .pill-icon-btn:hover {
+    .nav-pill {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      background: var(--pill);
+      border: 1px solid var(--pill-border);
+      backdrop-filter: blur(28px);
+      padding: 4px;
+      border-radius: 999px;
+    }
+    .nav-tab {
+      height: 36px;
+      padding: 0 18px;
+      border-radius: 999px;
+      font-size: 14.5px;
+      font-weight: 500;
+      color: #dadce0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: background 0.18s var(--ease-tv), color 0.18s var(--ease-tv), transform 0.18s var(--ease-tv);
+    }
+    .nav-tab.icon-only {
+      width: 38px;
+      padding: 0;
+    }
+    .nav-tab.active {
+      background: #e8eaed;
+      color: #0c0c0f;
+      font-weight: 600;
+    }
+    .nav-tab.focused, .nav-tab:hover {
       background: #ffffff;
-      color: #0b0e17;
-      transform: scale(1.1);
+      color: #0c0c0f;
+      font-weight: 600;
+      transform: scale(1.05);
     }
 
     .gtv-right {
       display: flex;
       align-items: center;
-      gap: 18px;
+      gap: 16px;
     }
-    .remote-dot-wrap {
+    .conn-indicator {
       display: flex;
       align-items: center;
       gap: 7px;
-      font-size: 13px;
-      color: #cbd5e1;
-      background: rgba(255,255,255,0.07);
-      padding: 6px 13px;
-      border-radius: 999px;
-    }
-    .dot { width: 8px; height: 8px; border-radius: 50%; background: #64748b; }
-    .dot.online { background: #22c55e; box-shadow: 0 0 10px #22c55e; }
-    .clock {
-      font-size: 20px;
-      font-weight: 600;
-      color: #f1f5f9;
-      font-variant-numeric: tabular-nums;
-    }
-    .gtv-wordmark {
-      font-size: 16px;
-      font-weight: 700;
-      color: rgba(248, 250, 252, 0.72);
-      letter-spacing: 0.02em;
-    }
-
-    /* Main Google TV Stack */
-    main {
-      position: relative;
-      z-index: 2;
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      padding: 6px 52px 24px;
-      gap: 16px;
-    }
-
-    /* Hero Spotlight */
-    .hero-banner {
-      display: flex;
-      align-items: flex-end;
-      justify-content: space-between;
-      min-height: 190px;
-      padding: 14px 0 4px;
-    }
-    .hero-copy {
-      max-width: 660px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-    .hero-kicker {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 13px;
-      font-weight: 700;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: #e2e8f0;
-    }
-    .hero-kicker .badge {
-      padding: 3px 10px;
-      border-radius: 6px;
-      background: var(--hero-solid, #E50914);
-      color: #fff;
-    }
-    .hero-copy h2 {
-      font-size: 46px;
-      font-weight: 800;
-      line-height: 1.06;
-      letter-spacing: -0.02em;
-    }
-    .hero-copy p {
-      font-size: 16px;
-      color: #cbd5e1;
-      line-height: 1.4;
-    }
-    .hero-actions {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      margin-top: 4px;
-    }
-    .hero-cta {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 10px 24px;
-      border-radius: 999px;
-      background: rgba(255,255,255,0.14);
-      color: #fff;
-      font-size: 15px;
-      font-weight: 700;
-      border: 2px solid rgba(255,255,255,0.22);
-      cursor: pointer;
-      transition: all 0.18s ease;
-    }
-    .hero-cta.focused {
-      background: #ffffff;
-      color: #0b0e17;
-      border-color: #ffffff;
-      transform: scale(1.06);
-      box-shadow: 0 10px 28px rgba(255,255,255,0.28);
-    }
-
-    /* Daily Bible Verse Card (discreet & elegant in hero right) */
-    .verse-card {
-      max-width: 360px;
-      background: rgba(15, 23, 42, 0.52);
-      border: 1px solid rgba(255, 255, 255, 0.12);
+      font-size: 12.5px;
+      color: #bdc1c6;
+      background: rgba(255, 255, 255, 0.08);
       backdrop-filter: blur(18px);
-      padding: 14px 18px;
-      border-radius: 18px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      text-align: right;
+      padding: 5px 12px;
+      border-radius: 999px;
     }
-    .verse-text {
-      font-size: 14px;
-      color: #e2e8f0;
-      line-height: 1.45;
-      font-style: italic;
+    .conn-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #5f6368;
     }
-    .verse-ref {
-      font-size: 12px;
-      font-weight: 700;
-      color: #93c5fd;
-      letter-spacing: 0.04em;
+    .conn-dot.online {
+      background: #34a853;
+      box-shadow: 0 0 8px rgba(52, 168, 83, 0.8);
     }
-
-    /* Section labels */
-    .section-title {
-      font-size: 15px;
-      font-weight: 700;
-      color: #cbd5e1;
-      margin-bottom: 10px;
+    .clock {
+      font-size: 17px;
+      font-weight: 500;
+      color: #e8eaed;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.01em;
+    }
+    .wordmark {
+      font-size: 15.5px;
+      font-weight: 500;
+      color: rgba(232, 234, 237, 0.72);
       letter-spacing: 0.01em;
     }
 
-    /* Top Picks / Recomendações Row */
-    .recs-row {
-      display: grid;
-      grid-template-columns: repeat(5, minmax(0, 1fr));
-      gap: 18px;
+    /* Scrollable Canvas (Smooth Leanback Camera) */
+    .tv-canvas {
+      position: relative;
+      z-index: 5;
+      height: 100vh;
+      overflow-y: auto;
+      overflow-x: hidden;
+      scroll-behavior: smooth;
+      padding: 86px 54px 64px;
+      scrollbar-width: none;
     }
-    .rec-card {
-      height: 138px;
-      border-radius: 16px;
-      padding: 15px;
+    .tv-canvas::-webkit-scrollbar { display: none; }
+
+    /* Hero Spotlight Section */
+    .hero-section {
+      min-height: 36vh;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      padding: 16px 0 28px;
+      gap: 32px;
+    }
+    .hero-left {
+      max-width: 600px;
       display: flex;
       flex-direction: column;
-      justify-content: flex-end;
-      position: relative;
-      overflow: hidden;
-      cursor: pointer;
-      border: 3px solid rgba(255, 255, 255, 0.08);
-      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
-                  box-shadow 0.2s ease,
-                  border-color 0.2s ease;
+      gap: 10px;
     }
-    .rec-card::before {
+    .hero-service-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #e8eaed;
+      letter-spacing: 0.03em;
+    }
+    .hero-service-logo {
+      height: 18px;
+      max-width: 72px;
+      object-fit: contain;
+      filter: brightness(0) invert(1);
+    }
+    .hero-title {
+      font-size: 46px;
+      font-weight: 500;
+      line-height: 1.08;
+      letter-spacing: -0.02em;
+      color: #ffffff;
+      text-shadow: 0 2px 18px rgba(0, 0, 0, 0.45);
+    }
+    .hero-meta {
+      font-size: 14.5px;
+      color: #dadce0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .hero-meta strong {
+      color: #ffffff;
+      font-weight: 600;
+    }
+    .hero-desc {
+      font-size: 14.5px;
+      color: #bdc1c6;
+      line-height: 1.45;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .hero-buttons {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-top: 8px;
+    }
+    .gtv-btn {
+      height: 40px;
+      padding: 0 22px;
+      border-radius: 999px;
+      border: 2px solid transparent;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: transform 0.18s var(--ease-tv), background 0.18s ease, color 0.18s ease;
+    }
+    .gtv-btn.primary {
+      background: rgba(232, 234, 237, 0.16);
+      color: #f1f3f4;
+      backdrop-filter: blur(18px);
+    }
+    .gtv-btn.secondary {
+      background: rgba(255, 255, 255, 0.08);
+      color: #dadce0;
+      backdrop-filter: blur(18px);
+    }
+    .gtv-btn.focused, .gtv-btn:hover {
+      background: #f1f3f4;
+      color: #0c0c0f;
+      transform: scale(1.06);
+    }
+
+    .hero-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 14px;
+      max-width: 360px;
+    }
+    .verse-inline {
+      text-align: right;
+      color: rgba(232, 234, 237, 0.82);
+      font-size: 13px;
+      line-height: 1.45;
+      text-shadow: 0 1px 10px rgba(0, 0, 0, 0.8);
+      background: rgba(12, 12, 15, 0.42);
+      backdrop-filter: blur(12px);
+      padding: 9px 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .verse-inline span {
+      display: block;
+      margin-top: 3px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #bdc1c6;
+      font-style: normal;
+    }
+    .carousel-dots {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .c-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.35);
+      transition: width 0.25s var(--ease-tv), background 0.25s ease;
+    }
+    .c-dot.active {
+      width: 20px;
+      background: #ffffff;
+    }
+
+    /* Content Shelves */
+    .shelf {
+      margin-bottom: 30px;
+    }
+    .shelf-header {
+      font-size: 15.5px;
+      font-weight: 500;
+      color: #e8eaed;
+      margin-bottom: 14px;
+      letter-spacing: 0.01em;
+    }
+
+    /* Horizontal Media Rails */
+    .media-rail {
+      display: flex;
+      gap: 18px;
+      overflow-x: auto;
+      padding: 8px 4px 14px;
+      scrollbar-width: none;
+    }
+    .media-rail::-webkit-scrollbar { display: none; }
+
+    .media-card {
+      width: 268px;
+      flex-shrink: 0;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      outline: none;
+    }
+    .media-thumb {
+      position: relative;
+      width: 268px;
+      height: 150px;
+      border-radius: 14px;
+      overflow: hidden;
+      background: #1c1d22;
+      border: 2.5px solid transparent;
+      transition: transform 0.22s var(--ease-tv), border-color 0.2s ease, box-shadow 0.22s ease;
+    }
+    .media-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .media-thumb::after {
       content: '';
       position: absolute;
       inset: 0;
-      background: linear-gradient(180deg, transparent 18%, rgba(7, 10, 18, 0.92) 100%);
-      z-index: 1;
+      background: linear-gradient(180deg, transparent 52%, rgba(0, 0, 0, 0.78) 100%);
     }
-    .rec-card.focused {
-      transform: scale(1.07) translateY(-4px);
-      border-color: #ffffff;
-      box-shadow: 0 16px 36px rgba(0,0,0,0.72);
-      z-index: 4;
-    }
-    .rec-content {
-      position: relative;
+    .media-badge {
+      position: absolute;
+      bottom: 9px;
+      left: 11px;
       z-index: 2;
-      display: flex;
-      flex-direction: column;
-      gap: 3px;
-    }
-    .rec-service {
       font-size: 11px;
-      font-weight: 800;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      color: #93c5fd;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.92);
+      background: rgba(12, 12, 15, 0.62);
+      backdrop-filter: blur(8px);
+      padding: 3px 8px;
+      border-radius: 6px;
+      letter-spacing: 0.03em;
     }
-    .rec-title { font-size: 16px; font-weight: 700; color: #fff; }
-    .rec-meta { font-size: 12px; color: #cbd5e1; }
+    .media-card.focused .media-thumb,
+    .media-card:hover .media-thumb {
+      transform: scale(1.07);
+      border-color: #f1f3f4;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.72);
+    }
+    .media-title {
+      font-size: 14px;
+      font-weight: 500;
+      color: #dadce0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      transition: color 0.18s ease;
+    }
+    .media-card.focused .media-title {
+      color: #ffffff;
+    }
+    .media-sub {
+      font-size: 12px;
+      color: var(--muted);
+    }
 
-    /* Your Apps — Authentic Google TV Circular Icons */
-    .apps-row {
+    /* Authentic Google TV Circular Apps Row */
+    .apps-rail {
       display: flex;
       align-items: center;
-      gap: 24px;
-      padding: 4px 0 6px;
+      gap: 22px;
+      overflow-x: auto;
+      padding: 10px 6px 16px;
+      scrollbar-width: none;
     }
-    .app-card {
-      width: 112px;
-      height: 112px;
+    .apps-rail::-webkit-scrollbar { display: none; }
+
+    .app-circle-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 9px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .app-circle {
+      width: 104px;
+      height: 104px;
       border-radius: 50%;
       display: flex;
       align-items: center;
       justify-content: center;
       padding: 16px;
-      cursor: pointer;
-      position: relative;
-      border: 3px solid rgba(255, 255, 255, 0.16);
-      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
-                  box-shadow 0.2s ease,
-                  border-color 0.2s ease;
+      border: 3px solid rgba(255, 255, 255, 0.10);
+      transition: transform 0.22s var(--ease-tv), border-color 0.2s ease, box-shadow 0.22s ease;
       overflow: hidden;
-      flex-shrink: 0;
     }
-    .app-card img {
-      width: 76%;
-      height: 76%;
+    .app-circle img {
+      width: 74%;
+      height: 74%;
       object-fit: contain;
     }
-    .app-card.invert-logo img {
+    .app-circle.invert-logo img {
       filter: brightness(0) invert(1);
-      width: 86%;
-      height: 86%;
+      width: 84%;
+      height: 84%;
     }
-    .app-card.focused {
-      transform: scale(1.15);
+    .app-circle-label {
+      font-size: 13px;
+      font-weight: 500;
+      color: #9aa0a6;
+      max-width: 104px;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      transition: color 0.18s ease;
+    }
+    .app-circle-wrap.focused .app-circle,
+    .app-circle-wrap:hover .app-circle {
+      transform: scale(1.12);
       border-color: #ffffff;
-      box-shadow: 0 14px 34px rgba(0,0,0,0.7), 0 0 28px var(--card-accent, rgba(255,255,255,0.45));
-      z-index: 4;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.72);
+    }
+    .app-circle-wrap.focused .app-circle-label {
+      color: #ffffff;
     }
 
-    /* Settings & Wallpaper Modal */
-    .modal-backdrop {
+    /* Google TV Right-Side Settings Drawer */
+    .drawer-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(5, 8, 15, 0.78);
-      backdrop-filter: blur(18px);
-      z-index: 50;
-      display: none;
-      align-items: center;
-      justify-content: center;
+      background: rgba(0, 0, 0, 0.52);
+      z-index: 40;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
     }
-    .modal-backdrop.open { display: flex; }
-    .settings-panel {
-      width: 700px;
-      max-width: 92vw;
-      background: #131926;
-      border: 1px solid rgba(255,255,255,0.14);
-      border-radius: 28px;
-      padding: 32px;
+    .drawer-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .gtv-drawer {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      bottom: 16px;
+      width: 410px;
+      max-width: calc(100vw - 32px);
+      background: rgba(26, 28, 33, 0.96);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      backdrop-filter: blur(32px);
+      border-radius: 24px;
+      z-index: 45;
+      padding: 26px 24px;
       display: flex;
       flex-direction: column;
-      gap: 22px;
-      box-shadow: 0 30px 80px rgba(0,0,0,0.75);
+      gap: 20px;
+      overflow-y: auto;
+      transform: translateX(112%);
+      transition: transform 0.28s var(--ease-tv);
+      box-shadow: -16px 0 48px rgba(0, 0, 0, 0.7);
     }
-    .settings-header {
+    .gtv-drawer.open { transform: translateX(0); }
+    .drawer-top {
       display: flex;
       align-items: center;
       justify-content: space-between;
     }
-    .settings-header h3 { font-size: 24px; font-weight: 700; }
-    .settings-close {
-      padding: 10px 20px;
-      border-radius: 999px;
-      background: #ffffff;
-      color: #0b0e17;
-      font-weight: 700;
-      font-size: 14px;
+    .drawer-top h3 { font-size: 20px; font-weight: 500; }
+    .drawer-close {
+      background: rgba(255,255,255,0.1);
+      color: #f1f3f4;
       border: none;
+      border-radius: 999px;
+      padding: 7px 15px;
+      font-size: 13px;
+      font-weight: 600;
       cursor: pointer;
     }
-    .settings-body { display: flex; align-items: center; gap: 26px; }
+    .drawer-section {
+      background: rgba(255, 255, 255, 0.045);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .drawer-section h4 {
+      font-size: 13px;
+      font-weight: 600;
+      color: #9aa0a6;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    .qr-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
     .qr-box {
-      width: 172px;
-      height: 172px;
+      width: 112px;
+      height: 112px;
       background: #fff;
-      border-radius: 18px;
-      padding: 10px;
+      border-radius: 12px;
+      padding: 6px;
       flex-shrink: 0;
-      display: grid;
-      place-items: center;
     }
     .qr-box svg { width: 100%; height: 100%; }
-    .settings-info { display: flex; flex-direction: column; gap: 10px; }
-    .settings-info h4 { font-size: 18px; color: #f8fafc; }
-    .settings-info p { font-size: 14px; color: #94a3b8; line-height: 1.5; }
-    .url-box {
-      background: rgba(255,255,255,0.07);
-      border: 1px solid rgba(255,255,255,0.14);
-      padding: 9px 13px;
-      border-radius: 12px;
-      font-family: Consolas, monospace;
+    .drawer-input {
+      width: 100%;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 10px;
+      padding: 10px 12px;
+      color: #fff;
       font-size: 14px;
-      color: #38bdf8;
-      width: fit-content;
+      outline: none;
+    }
+    .drawer-btn {
+      background: #e8eaed;
+      color: #0c0c0f;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+    }
+    .drawer-btn.ghost {
+      background: rgba(255, 255, 255, 0.09);
+      color: #e8eaed;
+    }
+    .preset-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .preset-chip {
+      background: rgba(255, 255, 255, 0.08);
+      color: #e8eaed;
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .preset-chip:hover { background: #fff; color: #0c0c0f; }
+
+    /* Google TV Search & Voice Overlay */
+    .search-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(12, 12, 15, 0.92);
+      backdrop-filter: blur(28px);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      padding-top: 110px;
+      gap: 24px;
+    }
+    .search-overlay.open { display: flex; }
+    .search-box-wrap {
+      width: 680px;
+      max-width: 90vw;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: #1f2128;
+      border: 2px solid rgba(255,255,255,0.22);
+      border-radius: 999px;
+      padding: 8px 12px 8px 24px;
+    }
+    .search-box-wrap input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      color: #fff;
+      font-size: 20px;
+      outline: none;
+    }
+    .search-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
     }
   </style>
 </head>
 <body>
+  <!-- Custom user wallpaper (when uploaded) -->
   <img id="customBgImg" alt="" />
   <video id="customBgVideo" autoplay loop muted playsinline></video>
-  <div class="hero-bg" id="heroBg"></div>
 
+  <!-- Full-bleed Google TV Hero Backdrop -->
+  <div class="backdrop-stage" id="backdropStage">
+    <img id="backdropA" class="backdrop-img active" alt="" />
+    <img id="backdropB" class="backdrop-img" alt="" />
+  </div>
+  <div class="backdrop-scrim-h"></div>
+  <div class="backdrop-scrim-v"></div>
+
+  <!-- Authentic Google TV Top Bar -->
   <header>
     <div class="gtv-left">
-      <div class="avatar">TV</div>
-      <div class="pill-group">
-        <div class="pill-item active" data-nav="top-0" onclick="focusSection(1,0)">Home</div>
-        <div class="pill-item" data-nav="top-1" onclick="focusSection(3,0)">Apps</div>
+      <div class="profile-avatar" title="Perfil">K</div>
+      <div class="nav-pill">
+        <div class="nav-tab icon-only" data-r="0" data-c="0" onclick="openSearch(false)" title="Pesquisar">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        </div>
+        <div class="nav-tab active" data-r="0" data-c="1" onclick="setTab('home')">Início</div>
+        <div class="nav-tab" data-r="0" data-c="2" onclick="setTab('movies')">Filmes</div>
+        <div class="nav-tab" data-r="0" data-c="3" onclick="setTab('series')">Séries</div>
+        <div class="nav-tab" data-r="0" data-c="4" onclick="setTab('apps')">Apps</div>
       </div>
-      <div class="pill-group">
-        <button class="pill-icon-btn" data-nav="top-2" title="Configurações e Papel de Parede" onclick="toggleSettings(true)">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="3"></circle>
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-          </svg>
-        </button>
+      <div class="nav-pill">
+        <div class="nav-tab icon-only" data-r="0" data-c="5" onclick="openSearch(true)" title="Pesquisa por Voz">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="9" y="2" width="6" height="11" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5"/></svg>
+        </div>
+        <div class="nav-tab icon-only" data-r="0" data-c="6" onclick="toggleSettings(true)" title="Configurações">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </div>
       </div>
     </div>
 
     <div class="gtv-right">
-      <div class="remote-dot-wrap">
-        <span class="dot" id="remoteDot"></span>
-        <span id="remoteStatus">Celular offline</span>
+      <div class="conn-indicator">
+        <span class="conn-dot" id="remoteDot"></span>
+        <span id="remoteStatus">Controle offline</span>
       </div>
       <div class="clock" id="clock">00:00</div>
-      <div class="gtv-wordmark">Project TV UI</div>
+      <div class="wordmark">Project TV UI</div>
     </div>
   </header>
 
-  <main>
-    <section class="hero-banner">
-      <div class="hero-copy">
-        <div class="hero-kicker">
-          <span class="badge" id="heroBadge">NETFLIX</span>
-          <span id="heroKickerText">Destaque • Em alta hoje</span>
+  <!-- Main Scrollable Google TV Home Canvas -->
+  <div class="tv-canvas" id="tvCanvas">
+    <section class="hero-section" id="heroSection">
+      <div class="hero-left">
+        <div class="hero-service-row">
+          <img id="heroServiceLogo" class="hero-service-logo" alt="" />
+          <span id="heroServiceName">Max</span>
         </div>
-        <h2 id="heroTitle">Stranger Things</h2>
-        <p id="heroSub">Mistérios sobrenaturais em Hawkins. Continue assistindo direto no Modo TV.</p>
-        <div class="hero-actions">
-          <button class="hero-cta" data-nav="hero-0" id="heroCta" onclick="launchHero()">▶ Assistir agora</button>
+        <h1 class="hero-title" id="heroTitle">Duna: Parte 2</h1>
+        <div class="hero-meta" id="heroMeta"><strong>Em alta</strong> • 2024 • Ficção Científica • 4K HDR</div>
+        <p class="hero-desc" id="heroDesc">Paul Atreides se une a Chani e aos Fremen em uma jornada épica de vingança e destino no planeta Arrakis.</p>
+        <div class="hero-buttons">
+          <button class="gtv-btn primary" data-r="1" data-c="0" onclick="watchHero()">▶ Assistir agora</button>
+          <button class="gtv-btn secondary" data-r="1" data-c="1" onclick="watchHeroTrailer()">Ver trailer</button>
         </div>
       </div>
 
-      <div class="verse-card">
-        <div class="verse-text" id="verseText"></div>
-        <div class="verse-ref" id="verseRef"></div>
+      <div class="hero-right">
+        <div class="verse-inline" id="verseBox">
+          <em id="verseText"></em>
+          <span id="verseRef"></span>
+        </div>
+        <div class="carousel-dots" id="carouselDots"></div>
       </div>
     </section>
 
-    <section>
-      <div class="section-title">Recomendados para você</div>
-      <div class="recs-row" id="recsRow"></div>
-    </section>
+    <div id="shelvesMount"></div>
+  </div>
 
-    <section>
-      <div class="section-title">Seus apps</div>
-      <div class="apps-row" id="appsRow"></div>
-    </section>
-  </main>
+  <!-- Google TV Search & Voice Overlay -->
+  <div class="search-overlay" id="searchOverlay">
+    <div class="search-box-wrap">
+      <input id="searchInput" type="text" placeholder="Fale ou digite o que deseja assistir..." />
+      <button class="gtv-btn primary" id="voiceSearchBtn" onclick="triggerVoiceSearch()">🎙 Falar</button>
+      <button class="gtv-btn secondary" onclick="closeSearch()">Fechar</button>
+    </div>
+    <div class="search-actions">
+      <button class="gtv-btn primary" onclick="runSearch('youtube')">Buscar no YouTube TV</button>
+      <button class="gtv-btn secondary" onclick="runSearch('netflix')">Buscar na Netflix</button>
+      <button class="gtv-btn secondary" onclick="runSearch('prime')">Buscar no Prime Video</button>
+      <button class="gtv-btn secondary" onclick="runSearch('spotify')">Buscar no Spotify</button>
+    </div>
+  </div>
 
-  <!-- Configurações, APK QR Code & Papel de Parede -->
-  <div class="modal-backdrop" id="settingsModal">
-    <div class="settings-panel">
-      <div class="settings-header">
-        <h3>⚙ Configurações • Project TV UI</h3>
-        <button class="settings-close" onclick="toggleSettings(false)">Fechar (Voltar)</button>
-      </div>
-      <div class="settings-body">
+  <!-- Authentic Google TV Right-Side Settings Drawer -->
+  <div class="drawer-backdrop" id="drawerBackdrop" onclick="toggleSettings(false)"></div>
+  <aside class="gtv-drawer" id="settingsDrawer">
+    <div class="drawer-top">
+      <h3>Configurações</h3>
+      <button class="drawer-close" onclick="toggleSettings(false)">Voltar</button>
+    </div>
+
+    <div class="drawer-section">
+      <h4>Controle pelo Celular (Wi-Fi)</h4>
+      <div class="qr-row">
         <div class="qr-box" id="qrBox"></div>
-        <div class="settings-info">
-          <h4>Baixar APK ou conectar pelo Wi-Fi</h4>
-          <p>Escaneie o QR Code ao lado para <b>baixar o APK do controle</b> direto no celular Android (mesma rede Wi-Fi), ou abra pelo navegador:</p>
-          <div class="url-box" id="apkUrl"></div>
-          <div class="url-box" id="remoteUrl" style="color:#94a3b8;font-size:13px;"></div>
-          <div style="display:flex;gap:10px;margin-top:8px;flex-wrap:wrap;">
-            <label style="background:#2563eb;color:#fff;padding:10px 16px;border-radius:12px;font-weight:700;font-size:14px;cursor:pointer;">
-              🖼 Escolher Foto ou Vídeo de Fundo
-              <input id="wpInput" type="file" accept="image/*,video/mp4,video/webm" style="display:none" onchange="uploadWallpaper(this)" />
-            </label>
-            <button onclick="clearWallpaper()" style="background:#1e293b;color:#e2e8f0;border:1px solid #334155;padding:10px 14px;border-radius:12px;font-weight:600;font-size:13px;cursor:pointer;">
-              Restaurar Padrão
-            </button>
-          </div>
+        <div style="display:flex;flex-direction:column;gap:6px;min-width:0;">
+          <div style="font-size:13.5px;color:#e8eaed;font-weight:600;">Baixar APK no Android</div>
+          <div style="font-size:12px;color:#9aa0a6;word-break:break-all;" id="apkUrl"></div>
+          <div style="font-size:11.5px;color:#60a5fa;word-break:break-all;" id="remoteUrl"></div>
         </div>
       </div>
     </div>
-  </div>
+
+    <div class="drawer-section">
+      <h4>Papel de Parede (Foto ou Vídeo)</h4>
+      <div style="display:flex;gap:8px;">
+        <label class="drawer-btn" style="flex:1;cursor:pointer;">
+          Escolher arquivo
+          <input id="wpInput" type="file" accept="image/*,video/mp4,video/webm" style="display:none" onchange="uploadWallpaper(this)" />
+        </label>
+        <button class="drawer-btn ghost" onclick="clearWallpaper()">Restaurar</button>
+      </div>
+    </div>
+
+    <div class="drawer-section">
+      <h4>Adicionar Aplicativo</h4>
+      <div class="preset-chips">
+        <button class="preset-chip" onclick="quickAdd('Stremio', 'https://web.stremio.com', '#7b5bf5')">+ Stremio</button>
+        <button class="preset-chip" onclick="quickAdd('Crunchyroll', 'https://www.crunchyroll.com', '#f47521')">+ Crunchyroll</button>
+        <button class="preset-chip" onclick="quickAdd('Globoplay', 'https://globoplay.globo.com', '#fb0234')">+ Globoplay</button>
+        <button class="preset-chip" onclick="quickAdd('Twitch', 'https://www.twitch.tv', '#9146ff')">+ Twitch</button>
+        <button class="preset-chip" onclick="quickAdd('Pluto TV', 'https://pluto.tv', '#111111')">+ Pluto TV</button>
+      </div>
+      <input id="customAppName" class="drawer-input" placeholder="Nome do app (ex: Plex)" />
+      <input id="customAppUrl" class="drawer-input" placeholder="URL (ex: https://app.plex.tv)" />
+      <button class="drawer-btn" onclick="addCustomApp()">Adicionar à tela inicial</button>
+    </div>
+
+    <div class="drawer-section">
+      <h4>Versículo do Dia</h4>
+      <button class="drawer-btn ghost" id="toggleVerseBtn" onclick="toggleVerse()">Ocultar versículo na tela inicial</button>
+    </div>
+  </aside>
 
   <script>
     const VERSES = [
       { text: '“Tudo posso naquele que me fortalece.”', ref: 'Filipenses 4:13' },
       { text: '“O Senhor é o meu pastor; nada me faltará.”', ref: 'Salmos 23:1' },
       { text: '“Entrega o teu caminho ao Senhor; confia nele, e ele tudo fará.”', ref: 'Salmos 37:5' },
-      { text: '“Sê forte e corajoso; não temas, nem te espantes, porque o Senhor é contigo.”', ref: 'Josué 1:9' },
+      { text: '“Sê forte e corajoso; porque o Senhor teu Deus é contigo por onde quer que andares.”', ref: 'Josué 1:9' },
       { text: '“Consagre ao Senhor tudo o que você faz, e os seus planos serão bem-sucedidos.”', ref: 'Provérbios 16:3' },
-      { text: '“O Senhor te abençoe e te guarde; o Senhor faça resplandecer o seu rosto sobre ti.”', ref: 'Números 6:24-25' },
-      { text: '“Alegrem-se na esperança, sejam pacientes na tribulação, perseverem na oração.”', ref: 'Romanos 12:12' },
+      { text: '“O Senhor te abençoe e te guarde.”', ref: 'Números 6:24' },
       { text: '“Porque para Deus nada é impossível.”', ref: 'Lucas 1:37' },
-      { text: '“Deixo-lhes a paz; a minha paz lhes dou.”', ref: 'João 14:27' },
       { text: '“Os que esperam no Senhor renovarão as suas forças.”', ref: 'Isaías 40:31' },
-      { text: '“Confia no Senhor de todo o teu coração e não te estribes no teu próprio entendimento.”', ref: 'Provérbios 3:5' },
-      { text: '“Mil poderão cair ao teu lado, mas tu não serás atingido.”', ref: 'Salmos 91:7' },
       { text: '“O choro pode durar uma noite, mas a alegria vem pela manhã.”', ref: 'Salmos 30:5' },
       { text: '“Busquem, pois, em primeiro lugar o Reino de Deus e a sua justiça.”', ref: 'Mateus 6:33' }
     ];
 
+    const CATALOG = {
+      picks: [
+        {
+          title: 'Duna: Parte 2',
+          service: 'Max',
+          appId: 'max',
+          logo: '/logos/max.svg',
+          year: '2024',
+          genre: 'Ficção Científica • 4K HDR',
+          desc: 'Paul Atreides se une a Chani e aos Fremen em uma jornada épica de destino em Arrakis.',
+          img: 'https://i.ytimg.com/vi/Way9Dexny3w/maxresdefault.jpg',
+          trailer: 'Way9Dexny3w',
+          watchUrl: 'https://play.max.com'
+        },
+        {
+          title: 'Deadpool & Wolverine',
+          service: 'Disney+',
+          appId: 'disney',
+          logo: '/logos/disney.svg',
+          year: '2024',
+          genre: 'Ação • Comédia • 4K',
+          desc: 'Wade Wilson se junta a um Wolverine relutante para salvar seu universo.',
+          img: 'https://i.ytimg.com/vi/73_1biulkYk/maxresdefault.jpg',
+          trailer: '73_1biulkYk',
+          watchUrl: 'https://www.disneyplus.com/home'
+        },
+        {
+          title: 'Stranger Things',
+          service: 'Netflix',
+          appId: 'netflix',
+          logo: '/logos/netflix.svg',
+          year: 'Série',
+          genre: 'Suspense • Sci-Fi • 4K HDR',
+          desc: 'Quando um garoto desaparece, Hawkins revela experimentos secretos e forças sobrenaturais.',
+          img: 'https://i.ytimg.com/vi/b9EkMc79ZSU/maxresdefault.jpg',
+          trailer: 'b9EkMc79ZSU',
+          watchUrl: 'https://www.netflix.com/search?q=Stranger%20Things'
+        },
+        {
+          title: 'The Last of Us',
+          service: 'Max',
+          appId: 'max',
+          logo: '/logos/max.svg',
+          year: 'Série',
+          genre: 'Drama • HBO Original',
+          desc: 'Joel e Ellie atravessam um país devastado em uma história inesquecível de sobrevivência.',
+          img: 'https://i.ytimg.com/vi/uLtkt8BonwM/maxresdefault.jpg',
+          trailer: 'uLtkt8BonwM',
+          watchUrl: 'https://play.max.com'
+        },
+        {
+          title: 'Fallout',
+          service: 'Prime Video',
+          appId: 'prime',
+          logo: '/logos/prime.svg',
+          year: '2024',
+          genre: 'Sci-Fi • Amazon Original',
+          desc: 'Duzentos anos após o apocalipse, habitantes de abrigos retornam à superfície irradiada.',
+          img: 'https://i.ytimg.com/vi/x7Krla_UxRg/maxresdefault.jpg',
+          trailer: 'x7Krla_UxRg',
+          watchUrl: 'https://www.primevideo.com/search/ref=atv_nb_sr?phrase=Fallout'
+        },
+        {
+          title: 'Arcane',
+          service: 'Netflix',
+          appId: 'netflix',
+          logo: '/logos/netflix.svg',
+          year: 'Série',
+          genre: 'Animação • Ação',
+          desc: 'Em meio ao conflito entre Piltover e Zaun, duas irmãs lutam em lados opostos.',
+          img: 'https://i.ytimg.com/vi/fXmAurh012s/maxresdefault.jpg',
+          trailer: 'fXmAurh012s',
+          watchUrl: 'https://www.netflix.com/search?q=Arcane'
+        }
+      ],
+      series: [
+        {
+          title: 'The Boys',
+          service: 'Prime Video',
+          appId: 'prime',
+          logo: '/logos/prime.svg',
+          year: 'Série',
+          genre: 'Ação • Sátira',
+          desc: 'Um grupo de vigilantes decide expor a verdade por trás dos super-heróis corporativos.',
+          img: 'https://i.ytimg.com/vi/M1bhOaLV4FU/maxresdefault.jpg',
+          trailer: 'M1bhOaLV4FU',
+          watchUrl: 'https://www.primevideo.com/search/ref=atv_nb_sr?phrase=The%20Boys'
+        },
+        {
+          title: 'House of the Dragon',
+          service: 'Max',
+          appId: 'max',
+          logo: '/logos/max.svg',
+          year: 'Série',
+          genre: 'Fantasia • HBO Original',
+          desc: 'A história da Casa Targaryen, 200 anos antes dos eventos de Game of Thrones.',
+          img: 'https://i.ytimg.com/vi/DotnJ7tTA34/maxresdefault.jpg',
+          trailer: 'DotnJ7tTA34',
+          watchUrl: 'https://play.max.com'
+        },
+        {
+          title: 'Round 6',
+          service: 'Netflix',
+          appId: 'netflix',
+          logo: '/logos/netflix.svg',
+          year: 'Série',
+          genre: 'Suspense • Drama',
+          desc: 'Centenas de competidores aceitam um convite mortal por um prêmio milionário.',
+          img: 'https://i.ytimg.com/vi/oqxAJKy0ii4/maxresdefault.jpg',
+          trailer: 'oqxAJKy0ii4',
+          watchUrl: 'https://www.netflix.com/search?q=Round%206'
+        },
+        {
+          title: 'Wandinha',
+          service: 'Netflix',
+          appId: 'netflix',
+          logo: '/logos/netflix.svg',
+          year: 'Série',
+          genre: 'Mistério • Fantasia',
+          desc: 'Inteligente e sarcástica, Wandinha investiga crimes sombrios na Escola Nunca Mais.',
+          img: 'https://i.ytimg.com/vi/Di310WS8zLk/maxresdefault.jpg',
+          trailer: 'Di310WS8zLk',
+          watchUrl: 'https://www.netflix.com/search?q=Wandinha'
+        },
+        {
+          title: 'Loki',
+          service: 'Disney+',
+          appId: 'disney',
+          logo: '/logos/disney.svg',
+          year: 'Série',
+          genre: 'Marvel • Multiverso',
+          desc: 'O Deus da Trapaça enfrenta a Autoridade de Variância Temporal através do tempo.',
+          img: 'https://i.ytimg.com/vi/nW948Va-l10/maxresdefault.jpg',
+          trailer: 'nW948Va-l10',
+          watchUrl: 'https://www.disneyplus.com/home'
+        },
+        {
+          title: 'The Witcher',
+          service: 'Netflix',
+          appId: 'netflix',
+          logo: '/logos/netflix.svg',
+          year: 'Série',
+          genre: 'Fantasia • Aventura',
+          desc: 'Geralt de Rívia, um caçador de monstros mutante, busca seu lugar num mundo cruel.',
+          img: 'https://i.ytimg.com/vi/ndl1W4ltcmg/maxresdefault.jpg',
+          trailer: 'ndl1W4ltcmg',
+          watchUrl: 'https://www.netflix.com/search?q=The%20Witcher'
+        }
+      ],
+      movies: [
+        {
+          title: 'Oppenheimer',
+          service: 'Prime Video',
+          appId: 'prime',
+          logo: '/logos/prime.svg',
+          year: '2023',
+          genre: 'Drama • Biografia • 4K',
+          desc: 'A história do físico J. Robert Oppenheimer e o projeto que mudou o mundo.',
+          img: 'https://i.ytimg.com/vi/uYPbbksJxIg/maxresdefault.jpg',
+          trailer: 'uYPbbksJxIg',
+          watchUrl: 'https://www.primevideo.com/search/ref=atv_nb_sr?phrase=Oppenheimer'
+        },
+        {
+          title: 'Divertida Mente 2',
+          service: 'Disney+',
+          appId: 'disney',
+          logo: '/logos/disney.svg',
+          year: '2024',
+          genre: 'Animação • Pixar',
+          desc: 'Novas emoções chegam à mente de Riley na entrada da adolescência.',
+          img: 'https://i.ytimg.com/vi/LEjhY15eCx0/maxresdefault.jpg',
+          trailer: 'LEjhY15eCx0',
+          watchUrl: 'https://www.disneyplus.com/home'
+        },
+        {
+          title: 'The Batman',
+          service: 'Max',
+          appId: 'max',
+          logo: '/logos/max.svg',
+          year: '2022',
+          genre: 'Ação • Suspense • 4K HDR',
+          desc: 'Em seu segundo ano combatendo o crime, Batman desvenda a corrupção em Gotham.',
+          img: 'https://i.ytimg.com/vi/mqqft2x_Aa4/maxresdefault.jpg',
+          trailer: 'mqqft2x_Aa4',
+          watchUrl: 'https://play.max.com'
+        },
+        {
+          title: 'Duna: Parte 2',
+          service: 'Max',
+          appId: 'max',
+          logo: '/logos/max.svg',
+          year: '2024',
+          genre: 'Ficção Científica • 4K HDR',
+          desc: 'Paul Atreides se une a Chani e aos Fremen em uma jornada épica de destino.',
+          img: 'https://i.ytimg.com/vi/Way9Dexny3w/maxresdefault.jpg',
+          trailer: 'Way9Dexny3w',
+          watchUrl: 'https://play.max.com'
+        },
+        {
+          title: 'Deadpool & Wolverine',
+          service: 'Disney+',
+          appId: 'disney',
+          logo: '/logos/disney.svg',
+          year: '2024',
+          genre: 'Ação • Comédia • 4K',
+          desc: 'Wade Wilson e Wolverine unem forças numa missão caótica pelo multiverso.',
+          img: 'https://i.ytimg.com/vi/73_1biulkYk/maxresdefault.jpg',
+          trailer: '73_1biulkYk',
+          watchUrl: 'https://www.disneyplus.com/home'
+        }
+      ]
+    };
+
+    let apps = [];
+    let ws = null;
+    let currentTab = 'home';
+    let settingsOpen = false;
+    let searchOpen = false;
+    let hasCustomWallpaper = false;
+    let activeHero = CATALOG.picks[0];
+    let heroIndex = 0;
+    let useLayerA = true;
+    let row = 2; // 0=top, 1=hero btns, 2..N=shelves
+    let col = 0;
+    let shelfRows = [];
+
     function renderDailyVerse() {
       const now = new Date();
-      const dayOfYear = Math.floor((now - new Date(now.getFullYear(), 0, 0)) / 86400000);
-      const v = VERSES[dayOfYear % VERSES.length];
+      const day = Math.floor((now - new Date(now.getFullYear(), 0, 0)) / 86400000);
+      const v = VERSES[day % VERSES.length];
       document.getElementById('verseText').textContent = v.text;
       document.getElementById('verseRef').textContent = v.ref;
+      const hidden = localStorage.getItem('hideVerse') === '1';
+      document.getElementById('verseBox').style.display = hidden ? 'none' : 'block';
+      document.getElementById('toggleVerseBtn').textContent = hidden
+        ? 'Mostrar versículo na tela inicial'
+        : 'Ocultar versículo na tela inicial';
+    }
+    function toggleVerse() {
+      const next = localStorage.getItem('hideVerse') === '1' ? '0' : '1';
+      localStorage.setItem('hideVerse', next);
+      renderDailyVerse();
     }
     renderDailyVerse();
 
-    const BRAND_LOGOS = {
-      netflix: '/logos/netflix.svg',
-      youtube: '/logos/youtube.svg',
-      disney: '/logos/disney.svg',
-      prime: '/logos/prime.svg',
-      max: '/logos/max.svg',
-      spotify: '/logos/spotify.svg'
-    };
+    function updateClock() {
+      document.getElementById('clock').textContent =
+        new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
 
-    const CIRCLE_BG = {
-      netflix: '#ffffff',
-      youtube: '#ffffff',
-      disney: 'linear-gradient(135deg, #072d70 0%, #0d5bb5 100%)',
-      prime: '#00A8E1',
-      max: '#0c1020',
-      spotify: '#121212'
-    };
-    const INVERT_IDS = new Set(['disney', 'prime']);
+    function setHeroItem(item, dotIdx = null) {
+      if (!item) return;
+      activeHero = item;
+      document.getElementById('heroTitle').textContent = item.title;
+      document.getElementById('heroServiceName').textContent = item.service;
+      const logoEl = document.getElementById('heroServiceLogo');
+      if (item.logo) { logoEl.src = item.logo; logoEl.style.display = 'inline-block'; }
+      else { logoEl.style.display = 'none'; }
+      document.getElementById('heroMeta').innerHTML = `<strong>Em alta</strong> • ${item.year} • ${item.genre}`;
+      document.getElementById('heroDesc').textContent = item.desc;
 
-    const RECOMMENDATIONS = [
-      {
-        title: 'Stranger Things',
-        service: 'Netflix',
-        appId: 'netflix',
-        meta: 'Ficção Científica • 4K HDR',
-        desc: 'Mistérios sobrenaturais em Hawkins. Continue assistindo direto no Modo TV.',
-        bg: 'url("https://i.ytimg.com/vi/b9EkMc79ZSU/maxresdefault.jpg") center/cover no-repeat',
-        accent: 'rgba(229, 9, 20, 0.45)',
-        solid: '#E50914'
-      },
-      {
-        title: 'YouTube em Alta',
-        service: 'YouTube TV',
-        appId: 'youtube',
-        meta: 'Interface Oficial Smart TV',
-        desc: 'Vídeos, lives, música e canais recomendados na interface oficial YouTube TV.',
-        bg: 'url("https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg") center/cover no-repeat',
-        accent: 'rgba(255, 0, 0, 0.42)',
-        solid: '#FF0000'
-      },
-      {
-        title: 'The Mandalorian',
-        service: 'Disney+',
-        appId: 'disney',
-        meta: 'Star Wars • Aventura',
-        desc: 'As jornadas de um caçador de recompensas nos confins da galáxia.',
-        bg: 'url("https://i.ytimg.com/vi/aOC8E8z_ifw/hqdefault.jpg") center/cover no-repeat',
-        accent: 'rgba(0, 99, 229, 0.45)',
-        solid: '#0063E5'
-      },
-      {
-        title: 'The Boys',
-        service: 'Prime Video',
-        appId: 'prime',
-        meta: 'Ação • Amazon Original',
-        desc: 'Um grupo de vigilantes enfrenta super-heróis corruptos.',
-        bg: 'url("https://i.ytimg.com/vi/M1bhOaLV4FU/maxresdefault.jpg") center/cover no-repeat',
-        accent: 'rgba(0, 168, 225, 0.42)',
-        solid: '#00A8E1'
-      },
-      {
-        title: 'The Last of Us',
-        service: 'Max',
-        appId: 'max',
-        meta: 'Drama • HBO Original',
-        desc: 'Uma jornada intensa pela sobrevivência em um mundo devastado.',
-        bg: 'url("https://i.ytimg.com/vi/uLtkt8BonwM/maxresdefault.jpg") center/cover no-repeat',
-        accent: 'rgba(88, 101, 242, 0.45)',
-        solid: '#5865F2'
+      if (!hasCustomWallpaper && item.img) {
+        const nextImg = document.getElementById(useLayerA ? 'backdropB' : 'backdropA');
+        const prevImg = document.getElementById(useLayerA ? 'backdropA' : 'backdropB');
+        useLayerA = !useLayerA;
+        nextImg.src = item.img;
+        nextImg.classList.add('active');
+        prevImg.classList.remove('active');
       }
-    ];
 
+      if (dotIdx !== null) {
+        heroIndex = dotIdx;
+        document.querySelectorAll('.c-dot').forEach((d, i) => d.classList.toggle('active', i === heroIndex));
+      }
+    }
+
+    function renderCarouselDots() {
+      const wrap = document.getElementById('carouselDots');
+      wrap.innerHTML = CATALOG.picks.map((_, i) => `<span class="c-dot${i === 0 ? ' active' : ''}"></span>`).join('');
+    }
+    renderCarouselDots();
+
+    // Auto-rotate hero gently when idle on top/hero
+    setInterval(() => {
+      if (settingsOpen || searchOpen || row >= 2) return;
+      const next = (heroIndex + 1) % CATALOG.picks.length;
+      setHeroItem(CATALOG.picks[next], next);
+    }, 9000);
+
+    function sendCmd(payload) {
+      if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'cmd', ...payload }));
+    }
+    function openApp(appId) { sendCmd({ cmd: 'open_app', appId }); }
+    function openTitle(item) {
+      if (!item) return;
+      if (item.watchUrl) {
+        sendCmd({ cmd: 'open_url', url: item.watchUrl, mode: item.appId === 'youtube' ? 'youtube-tv' : 'spatial', label: item.title, appId: item.appId });
+      } else {
+        openApp(item.appId);
+      }
+    }
+    function watchHero() { openTitle(activeHero); }
+    function watchHeroTrailer() {
+      if (!activeHero) return;
+      const url = activeHero.trailer
+        ? `https://www.youtube.com/tv#/watch?v=${activeHero.trailer}`
+        : `https://www.youtube.com/tv#/search?q=${encodeURIComponent(activeHero.title + ' trailer')}`;
+      sendCmd({ cmd: 'open_url', url, mode: 'youtube-tv', label: `Trailer • ${activeHero.title}`, appId: 'youtube' });
+    }
+
+    function buildShelves() {
+      const mount = document.getElementById('shelvesMount');
+      mount.innerHTML = '';
+      shelfRows = [];
+
+      const defs = [];
+      if (currentTab === 'home') {
+        defs.push({ type: 'media', title: 'Principais escolhas para você', items: CATALOG.picks });
+        defs.push({ type: 'apps', title: 'Seus apps', items: apps });
+        defs.push({ type: 'media', title: 'Séries em alta', items: CATALOG.series });
+        defs.push({ type: 'media', title: 'Filmes em destaque', items: CATALOG.movies });
+      } else if (currentTab === 'movies') {
+        defs.push({ type: 'media', title: 'Filmes em 4K e Cinema', items: CATALOG.movies });
+        defs.push({ type: 'apps', title: 'Abrir streaming', items: apps });
+      } else if (currentTab === 'series') {
+        defs.push({ type: 'media', title: 'Séries recomendadas', items: CATALOG.series });
+        defs.push({ type: 'apps', title: 'Abrir streaming', items: apps });
+      } else if (currentTab === 'apps') {
+        defs.push({ type: 'apps', title: 'Todos os seus aplicativos', items: apps });
+      }
+
+      defs.forEach((def, idx) => {
+        const rIdx = idx + 2;
+        const sec = document.createElement('section');
+        sec.className = 'shelf';
+        sec.innerHTML = `<div class="shelf-header">${def.title}</div>`;
+
+        if (def.type === 'media') {
+          const rail = document.createElement('div');
+          rail.className = 'media-rail';
+          def.items.forEach((item, cIdx) => {
+            const card = document.createElement('div');
+            card.className = 'media-card';
+            card.dataset.r = rIdx;
+            card.dataset.c = cIdx;
+            card.innerHTML = `
+              <div class="media-thumb">
+                <img src="${item.img}" alt="${item.title}" loading="lazy" />
+                <span class="media-badge">${item.service}</span>
+              </div>
+              <div class="media-title">${item.title}</div>
+              <div class="media-sub">${item.genre}</div>
+            `;
+            card.onmouseenter = () => setHeroItem(item);
+            card.onclick = () => openTitle(item);
+            rail.appendChild(card);
+          });
+          sec.appendChild(rail);
+          shelfRows.push({ type: 'media', count: def.items.length, items: def.items });
+        } else {
+          const rail = document.createElement('div');
+          rail.className = 'apps-rail';
+          def.items.forEach((app, cIdx) => {
+            const wrap = document.createElement('div');
+            wrap.className = 'app-circle-wrap';
+            wrap.dataset.r = rIdx;
+            wrap.dataset.c = cIdx;
+            const bg = app.circleBg || '#1f2937';
+            const inner = app.logo
+              ? `<img src="${app.logo}" alt="${app.name}" />`
+              : `<span style="font-size:20px;font-weight:700;color:#fff">${app.name.slice(0, 2).toUpperCase()}</span>`;
+            wrap.innerHTML = `
+              <div class="app-circle${app.invertLogo ? ' invert-logo' : ''}" style="background:${bg}">${inner}</div>
+              <div class="app-circle-label">${app.name}</div>
+            `;
+            wrap.onclick = () => openApp(app.id);
+            rail.appendChild(wrap);
+          });
+          // "+" Add App button at end of apps rail
+          const addIdx = def.items.length;
+          const addWrap = document.createElement('div');
+          addWrap.className = 'app-circle-wrap';
+          addWrap.dataset.r = rIdx;
+          addWrap.dataset.c = addIdx;
+          addWrap.innerHTML = `
+            <div class="app-circle" style="background:rgba(255,255,255,0.08)"><span style="font-size:34px;font-weight:300;color:#e8eaed">+</span></div>
+            <div class="app-circle-label">Adicionar</div>
+          `;
+          addWrap.onclick = () => toggleSettings(true);
+          rail.appendChild(addWrap);
+
+          sec.appendChild(rail);
+          shelfRows.push({ type: 'apps', count: def.items.length + 1, items: def.items });
+        }
+        mount.appendChild(sec);
+      });
+      updateFocus();
+    }
+
+    function setTab(tab) {
+      currentTab = tab;
+      const tabMap = { home: 1, movies: 2, series: 3, apps: 4 };
+      document.querySelectorAll('.nav-tab[data-r="0"]').forEach(el => {
+        el.classList.toggle('active', Number(el.dataset.c) === tabMap[tab]);
+      });
+      if (tab === 'movies') setHeroItem(CATALOG.movies[0]);
+      else if (tab === 'series') setHeroItem(CATALOG.series[0]);
+      else setHeroItem(CATALOG.picks[0], 0);
+      row = 2; col = 0;
+      buildShelves();
+      document.getElementById('tvCanvas').scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function getRowLen(r) {
+      if (r === 0) return 7;
+      if (r === 1) return 2;
+      const s = shelfRows[r - 2];
+      return s ? s.count : 1;
+    }
+
+    function updateFocus() {
+      document.querySelectorAll('.focused').forEach(el => el.classList.remove('focused'));
+      const maxR = shelfRows.length + 1;
+      if (row > maxR) row = maxR;
+      if (row < 0) row = 0;
+      const maxC = Math.max(0, getRowLen(row) - 1);
+      if (col > maxC) col = maxC;
+      if (col < 0) col = 0;
+
+      const target = document.querySelector(`[data-r="${row}"][data-c="${col}"]`);
+      if (target) {
+        target.classList.add('focused');
+        target.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+      }
+      if (row <= 1) {
+        document.getElementById('tvCanvas').scrollTo({ top: 0, behavior: 'smooth' });
+      } else {
+        const s = shelfRows[row - 2];
+        if (s && s.type === 'media' && s.items[col]) {
+          setHeroItem(s.items[col], row === 2 ? col : null);
+        }
+      }
+    }
+
+    function handleNav(cmd) {
+      if (searchOpen) {
+        if (cmd === 'back') closeSearch();
+        return;
+      }
+      if (settingsOpen) {
+        if (cmd === 'back') toggleSettings(false);
+        return;
+      }
+      if (cmd === 'up') { if (row > 0) { row--; updateFocus(); } }
+      else if (cmd === 'down') { if (row < shelfRows.length + 1) { row++; updateFocus(); } }
+      else if (cmd === 'left') { if (col > 0) { col--; updateFocus(); } }
+      else if (cmd === 'right') { if (col < getRowLen(row) - 1) { col++; updateFocus(); } }
+      else if (cmd === 'ok') {
+        const el = document.querySelector(`[data-r="${row}"][data-c="${col}"]`);
+        if (el) el.click();
+      } else if (cmd === 'back') {
+        if (currentTab !== 'home') setTab('home');
+      }
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (document.activeElement && document.activeElement.tagName === 'INPUT') {
+        if (e.key === 'Escape') { closeSearch(); toggleSettings(false); }
+        return;
+      }
+      if (e.key === 'ArrowUp') { e.preventDefault(); handleNav('up'); }
+      else if (e.key === 'ArrowDown') { e.preventDefault(); handleNav('down'); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); handleNav('left'); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); handleNav('right'); }
+      else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleNav('ok'); }
+      else if (e.key === 'Escape' || e.key === 'Backspace') { e.preventDefault(); handleNav('back'); }
+    });
+
+    // Settings Drawer
+    function toggleSettings(open) {
+      settingsOpen = open;
+      document.getElementById('settingsDrawer').classList.toggle('open', open);
+      document.getElementById('drawerBackdrop').classList.toggle('open', open);
+    }
+
+    // Search & Voice
+    function openSearch(autoVoice) {
+      searchOpen = true;
+      document.getElementById('searchOverlay').classList.add('open');
+      const inp = document.getElementById('searchInput');
+      inp.value = '';
+      setTimeout(() => inp.focus(), 60);
+      if (autoVoice) triggerVoiceSearch();
+    }
+    function closeSearch() {
+      searchOpen = false;
+      document.getElementById('searchOverlay').classList.remove('open');
+    }
+    function triggerVoiceSearch() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) return;
+      const btn = document.getElementById('voiceSearchBtn');
+      const rec = new SR();
+      rec.lang = 'pt-BR';
+      btn.textContent = '🔴 Ouvindo...';
+      rec.onresult = (ev) => {
+        const q = ev.results[0][0].transcript;
+        document.getElementById('searchInput').value = q;
+        closeSearch();
+        sendCmd({ cmd: 'voice', text: q });
+      };
+      rec.onend = () => { btn.textContent = '🎙 Falar'; };
+      rec.onerror = () => { btn.textContent = '🎙 Falar'; };
+      rec.start();
+    }
+    function runSearch(target) {
+      const q = document.getElementById('searchInput').value.trim();
+      if (!q) return;
+      closeSearch();
+      if (target === 'youtube') sendCmd({ cmd: 'open_url', url: `https://www.youtube.com/tv#/search?q=${encodeURIComponent(q)}`, mode: 'youtube-tv', label: `YouTube • ${q}`, appId: 'youtube' });
+      else if (target === 'netflix') sendCmd({ cmd: 'open_url', url: `https://www.netflix.com/search?q=${encodeURIComponent(q)}`, mode: 'spatial', label: `Netflix • ${q}`, appId: 'netflix' });
+      else if (target === 'prime') sendCmd({ cmd: 'open_url', url: `https://www.primevideo.com/search/ref=atv_nb_sr?phrase=${encodeURIComponent(q)}`, mode: 'spatial', label: `Prime • ${q}`, appId: 'prime' });
+      else if (target === 'spotify') sendCmd({ cmd: 'open_url', url: `https://open.spotify.com/search/${encodeURIComponent(q)}`, mode: 'spatial', label: `Spotify • ${q}`, appId: 'spotify' });
+    }
+    document.getElementById('searchInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') runSearch('youtube');
+    });
+
+    // Wallpaper
     function applyWallpaper(wp) {
       const img = document.getElementById('customBgImg');
       const vid = document.getElementById('customBgVideo');
+      const stage = document.getElementById('backdropStage');
       img.style.display = 'none';
       vid.style.display = 'none';
       vid.removeAttribute('src');
-      if (!wp || !wp.url) return;
+      hasCustomWallpaper = !!(wp && wp.url);
+      stage.style.display = hasCustomWallpaper ? 'none' : 'block';
+      if (!hasCustomWallpaper) return;
       if (wp.isVideo) {
         vid.src = wp.url;
         vid.style.display = 'block';
@@ -632,159 +1378,38 @@
         img.style.display = 'block';
       }
     }
-
     async function uploadWallpaper(input) {
       const file = input.files && input.files[0];
       if (!file) return;
       const ext = file.name.includes('.') ? '.' + file.name.split('.').pop().toLowerCase() : '.jpg';
-      const res = await fetch('/api/wallpaper', {
-        method: 'POST',
-        headers: { 'x-file-ext': ext },
-        body: file
-      });
+      const res = await fetch('/api/wallpaper', { method: 'POST', headers: { 'x-file-ext': ext }, body: file });
       const data = await res.json();
       if (data.ok) applyWallpaper(data);
     }
-
     async function clearWallpaper() {
       await fetch('/api/wallpaper', { method: 'DELETE' });
       applyWallpaper(null);
+      setHeroItem(activeHero);
     }
 
-    let apps = [];
-    let ws = null;
-    let settingsOpen = false;
-    // row 0 = top bar (3 items), row 1 = hero CTA (1 item), row 2 = recs (5 items), row 3 = apps (6 items)
-    let row = 3;
-    let col = 0;
-    let activeHeroAppId = 'netflix';
-
-    function updateClock() {
-      const now = new Date();
-      document.getElementById('clock').textContent =
-        now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-    }
-    setInterval(updateClock, 1000);
-    updateClock();
-
-    function toggleSettings(open) {
-      settingsOpen = open;
-      document.getElementById('settingsModal').classList.toggle('open', open);
-    }
-
-    function openApp(appId) {
-      if (!appId || !ws || ws.readyState !== 1) return;
-      ws.send(JSON.stringify({ type: 'cmd', cmd: 'open_app', appId }));
-    }
-
-    function launchHero() { openApp(activeHeroAppId); }
-
-    function setHero(badge, kicker, title, desc, accent, solid, appId) {
-      document.getElementById('heroBadge').textContent = badge;
-      document.getElementById('heroKickerText').textContent = kicker;
-      document.getElementById('heroTitle').textContent = title;
-      document.getElementById('heroSub').textContent = desc;
-      document.getElementById('heroBg').style.setProperty('--hero-accent', accent);
-      document.getElementById('heroBadge').style.setProperty('--hero-solid', solid);
-      activeHeroAppId = appId;
-    }
-
-    function renderUI() {
-      const recsRow = document.getElementById('recsRow');
-      recsRow.innerHTML = '';
-      RECOMMENDATIONS.forEach((rec, idx) => {
-        const card = document.createElement('div');
-        card.className = 'rec-card';
-        card.dataset.nav = `rec-${idx}`;
-        card.style.background = rec.bg;
-        card.innerHTML = `
-          <div class="rec-content">
-            <span class="rec-service">${rec.service}</span>
-            <span class="rec-title">${rec.title}</span>
-            <span class="rec-meta">${rec.meta}</span>
-          </div>
-        `;
-        card.onclick = () => { row = 2; col = idx; updateFocus(); openApp(rec.appId); };
-        recsRow.appendChild(card);
+    // Custom Apps
+    async function quickAdd(name, url, circleBg) {
+      const res = await fetch('/api/apps', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, url, circleBg })
       });
-
-      const appsRow = document.getElementById('appsRow');
-      appsRow.innerHTML = '';
-      apps.forEach((app, idx) => {
-        const card = document.createElement('div');
-        card.className = 'app-card' + (INVERT_IDS.has(app.id) ? ' invert-logo' : '');
-        card.dataset.nav = `app-${idx}`;
-        card.style.background = CIRCLE_BG[app.id] || app.gradient;
-        card.style.setProperty('--card-accent', app.accent);
-        card.innerHTML = BRAND_LOGOS[app.id]
-          ? `<img src="${BRAND_LOGOS[app.id]}" alt="${app.name}" />`
-          : `<strong>${app.name}</strong>`;
-        card.onclick = () => { row = 3; col = idx; updateFocus(); openApp(app.id); };
-        appsRow.appendChild(card);
-      });
-      updateFocus();
+      const data = await res.json();
+      if (data.ok) { apps = data.apps; buildShelves(); }
     }
-
-    function getRowLength(r) {
-      if (r === 0) return 3;
-      if (r === 1) return 1;
-      if (r === 2) return RECOMMENDATIONS.length;
-      return apps.length || 1;
+    async function addCustomApp() {
+      const name = document.getElementById('customAppName').value.trim();
+      const url = document.getElementById('customAppUrl').value.trim();
+      if (!name || !url) return;
+      await quickAdd(name, url, '#2563eb');
+      document.getElementById('customAppName').value = '';
+      document.getElementById('customAppUrl').value = '';
     }
-
-    function focusSection(r, c) { row = r; col = c; updateFocus(); }
-
-    function updateFocus() {
-      document.querySelectorAll('.focused').forEach(el => el.classList.remove('focused'));
-      const maxCol = getRowLength(row) - 1;
-      if (col > maxCol) col = maxCol;
-      if (col < 0) col = 0;
-
-      let selector = '';
-      if (row === 0) selector = `[data-nav="top-${col}"]`;
-      else if (row === 1) selector = `[data-nav="hero-0"]`;
-      else if (row === 2) selector = `[data-nav="rec-${col}"]`;
-      else if (row === 3) selector = `[data-nav="app-${col}"]`;
-
-      const el = document.querySelector(selector);
-      if (el) el.classList.add('focused');
-
-      if (row === 2 && RECOMMENDATIONS[col]) {
-        const r = RECOMMENDATIONS[col];
-        setHero(r.service.toUpperCase(), r.meta, r.title, r.desc, r.accent, r.solid, r.appId);
-      } else if (row === 3 && apps[col]) {
-        const a = apps[col];
-        setHero(a.name.toUpperCase(), a.mode === 'youtube-tv' ? 'YouTube Smart TV Oficial' : 'Modo TV', a.name, a.subtitle, a.accent + '66', a.accent, a.id);
-      }
-    }
-
-    function handleNav(cmd) {
-      if (settingsOpen) {
-        if (cmd === 'back' || cmd === 'ok') toggleSettings(false);
-        return;
-      }
-      if (cmd === 'up') { if (row > 0) { row--; updateFocus(); } }
-      else if (cmd === 'down') { if (row < 3) { row++; updateFocus(); } }
-      else if (cmd === 'left') { if (col > 0) { col--; updateFocus(); } }
-      else if (cmd === 'right') { if (col < getRowLength(row) - 1) { col++; updateFocus(); } }
-      else if (cmd === 'ok') {
-        if (row === 0 && col === 2) toggleSettings(true);
-        else if (row === 0 && col === 0) focusSection(1, 0);
-        else if (row === 0 && col === 1) focusSection(3, 0);
-        else if (row === 1) launchHero();
-        else if (row === 2 && RECOMMENDATIONS[col]) openApp(RECOMMENDATIONS[col].appId);
-        else if (row === 3 && apps[col]) openApp(apps[col].id);
-      }
-    }
-
-    window.addEventListener('keydown', (e) => {
-      if (e.key === 'ArrowUp') handleNav('up');
-      else if (e.key === 'ArrowDown') handleNav('down');
-      else if (e.key === 'ArrowLeft') handleNav('left');
-      else if (e.key === 'ArrowRight') handleNav('right');
-      else if (e.key === 'Enter' || e.key === ' ') handleNav('ok');
-      else if (e.key === 'Escape' || e.key === 'Backspace') handleNav('back');
-    });
 
     function connectWS() {
       const proto = location.protocol === 'https:' ? 'wss' : 'ws';
@@ -796,7 +1421,7 @@
         if (msg.type === 'state' && msg.state) {
           const online = msg.state.remoteCount > 0;
           document.getElementById('remoteDot').classList.toggle('online', online);
-          document.getElementById('remoteStatus').textContent = online ? 'Celular conectado' : 'Celular offline';
+          document.getElementById('remoteStatus').textContent = online ? 'Celular conectado' : 'Controle offline';
         }
       };
       ws.onclose = () => setTimeout(connectWS, 1500);
@@ -810,7 +1435,8 @@
         document.getElementById('apkUrl').textContent = data.apkUrl || '';
         document.getElementById('remoteUrl').textContent = data.remoteUrl || '';
         if (data.wallpaper) applyWallpaper(data.wallpaper);
-        renderUI();
+        setHeroItem(CATALOG.picks[0], 0);
+        buildShelves();
         connectWS();
       });
   </script>

@@ -1,4 +1,5 @@
 const http = require('http');
+const dgram = require('dgram');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
@@ -9,22 +10,25 @@ const QRCode = require('qrcode');
 const PORT = 3740;
 const CDP_PORT = 9229;
 const NO_LAUNCH = process.argv.includes('--no-launch');
+const EMBEDDED = process.argv.includes('--embedded');
 const PROFILE_DIR = path.join(__dirname, '.tv-profile');
 const PUBLIC_DIR = path.join(__dirname, 'public');
+const APPS_FILE = path.join(__dirname, 'apps.json');
 const TV_NAV_SCRIPT = fs.readFileSync(path.join(PUBLIC_DIR, 'tv-nav.js'), 'utf8');
 
 const YOUTUBE_TV_UA =
   'Mozilla/5.0 (SMART-TV; LINUX; Tizen 6.0) AppleWebKit/537.36 (KHTML, like Gecko) 85.0.4183.93/6.0 TV Safari/537.36';
 
-const APPS = [
+const DEFAULT_APPS = [
   {
     id: 'netflix',
     name: 'Netflix',
-    subtitle: 'Séries e Filmes • Modo TV',
+    subtitle: 'Séries, filmes e originais em 4K HDR',
     url: 'https://www.netflix.com/browse',
     mode: 'spatial',
     accent: '#E50914',
-    gradient: 'linear-gradient(135deg, #b80710 0%, #240407 100%)'
+    circleBg: '#ffffff',
+    logo: '/logos/netflix.svg'
   },
   {
     id: 'youtube',
@@ -33,56 +37,84 @@ const APPS = [
     url: 'https://www.youtube.com/tv#',
     mode: 'youtube-tv',
     accent: '#FF0000',
-    gradient: 'linear-gradient(135deg, #d90429 0%, #1c0508 100%)'
+    circleBg: '#ffffff',
+    logo: '/logos/youtube.svg'
   },
   {
     id: 'disney',
     name: 'Disney+',
-    subtitle: 'Disney, Pixar, Marvel & Star',
+    subtitle: 'Disney, Pixar, Marvel, Star Wars e National Geographic',
     url: 'https://www.disneyplus.com/home',
     mode: 'spatial',
     accent: '#0063E5',
-    gradient: 'linear-gradient(135deg, #0057d9 0%, #051238 100%)'
+    circleBg: 'linear-gradient(135deg, #062863 0%, #0d5bb5 100%)',
+    logo: '/logos/disney.svg',
+    invertLogo: true
   },
   {
     id: 'prime',
     name: 'Prime Video',
-    subtitle: 'Amazon Originals & Cinema',
+    subtitle: 'Amazon Originals e Cinema',
     url: 'https://www.primevideo.com',
     mode: 'spatial',
     accent: '#00A8E1',
-    gradient: 'linear-gradient(135deg, #0082b8 0%, #051829 100%)'
+    circleBg: '#00A8E1',
+    logo: '/logos/prime.svg',
+    invertLogo: true
   },
   {
     id: 'max',
     name: 'Max',
-    subtitle: 'HBO, Warner & Séries',
+    subtitle: 'HBO, Warner Bros. e Séries Aclamadas',
     url: 'https://play.max.com',
     mode: 'spatial',
     accent: '#5865F2',
-    gradient: 'linear-gradient(135deg, #3c2ae6 0%, #0d082b 100%)'
+    circleBg: '#0a0d18',
+    logo: '/logos/max.svg'
   },
   {
     id: 'spotify',
     name: 'Spotify',
-    subtitle: 'Músicas e Podcasts',
+    subtitle: 'Músicas e Podcasts na TV',
     url: 'https://open.spotify.com',
     mode: 'spatial',
     accent: '#1DB954',
-    gradient: 'linear-gradient(135deg, #169c46 0%, #071f11 100%)'
+    circleBg: '#121212',
+    logo: '/logos/spotify.svg'
   }
 ];
 
+function loadApps() {
+  try {
+    if (fs.existsSync(APPS_FILE)) {
+      const custom = JSON.parse(fs.readFileSync(APPS_FILE, 'utf8'));
+      if (Array.isArray(custom) && custom.length) return custom;
+    }
+  } catch {}
+  return DEFAULT_APPS.slice();
+}
+
+function saveApps(list) {
+  fs.writeFileSync(APPS_FILE, JSON.stringify(list, null, 2), 'utf8');
+}
+
+let APPS = loadApps();
+
 function getLocalIP() {
   const nets = os.networkInterfaces();
+  const list = [];
   for (const name of Object.keys(nets)) {
     for (const net of nets[name]) {
       if (net.family === 'IPv4' && !net.internal && !net.address.startsWith('169.254.')) {
-        return net.address;
+        list.push({ name, address: net.address });
       }
     }
   }
-  return '127.0.0.1';
+  const wifi = list.find(x => /wi-?fi|wlan/i.test(x.name));
+  if (wifi) return wifi.address;
+  const lan = list.find(x => x.address.startsWith('192.168.'));
+  if (lan) return lan.address;
+  return (list[0] && list[0].address) || '127.0.0.1';
 }
 
 function findBrowser() {
@@ -105,27 +137,23 @@ function startWinBridge() {
     ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'win-input.ps1')],
     { stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true }
   );
-  winBridge.on('exit', () => {
-    winBridge = null;
-  });
+  winBridge.on('exit', () => { winBridge = null; });
 }
 function sendWinCmd(line) {
   if (!winBridge || !winBridge.stdin.writable) startWinBridge();
-  try {
-    winBridge.stdin.write(line + '\n');
-  } catch {}
+  try { winBridge.stdin.write(line + '\n'); } catch {}
 }
 startWinBridge();
 
-// CDP Controller for the TV Window
+// CDP Controller for Native WebView2 (ProjectTVUI.exe) or Edge fallback
 let tvProc = null;
 let cdpWs = null;
 let cdpId = 1;
 let defaultUA = '';
 const state = {
-  tvOpen: false,
+  tvOpen: EMBEDDED,
   currentApp: 'home',
-  currentAppName: 'Home',
+  currentAppName: 'Início',
   remoteCount: 0,
   localIP: getLocalIP(),
   port: PORT
@@ -153,16 +181,14 @@ function cdpSend(method, params = {}) {
   });
 }
 
-async function connectCDP(retries = 25) {
+async function connectCDP(retries = 40) {
   for (let i = 0; i < retries; i++) {
     try {
       const res = await fetch(`http://127.0.0.1:${CDP_PORT}/json/list`);
       const targets = await res.json();
       const page = targets.find(t => t.type === 'page' && t.webSocketDebuggerUrl);
       if (page) {
-        if (cdpWs) {
-          try { cdpWs.close(); } catch {}
-        }
+        if (cdpWs) { try { cdpWs.close(); } catch {} }
         await new Promise((resolve, reject) => {
           const ws = new WebSocket(page.webSocketDebuggerUrl);
           ws.on('open', async () => {
@@ -181,10 +207,14 @@ async function connectCDP(retries = 25) {
           ws.on('close', () => {
             if (cdpWs === ws) {
               cdpWs = null;
-              state.tvOpen = false;
-              state.currentApp = 'closed';
-              state.currentAppName = 'TV Fechada';
-              broadcastState();
+              if (!EMBEDDED) {
+                state.tvOpen = false;
+                state.currentApp = 'closed';
+                state.currentAppName = 'TV Fechada';
+                broadcastState();
+              } else {
+                setTimeout(() => connectCDP(15), 1000);
+              }
             }
           });
           ws.on('error', reject);
@@ -192,21 +222,31 @@ async function connectCDP(retries = 25) {
         return true;
       }
     } catch {}
-    await new Promise(r => setTimeout(r, 350));
+    await new Promise(r => setTimeout(r, 300));
   }
   return false;
 }
 
+async function ensureCDP() {
+  if (cdpWs && cdpWs.readyState === WebSocket.OPEN) return true;
+  if (EMBEDDED) return connectCDP(15);
+  return launchTVWindow();
+}
+
 async function launchTVWindow() {
+  if (EMBEDDED) return connectCDP(20);
   if (cdpWs && cdpWs.readyState === WebSocket.OPEN) {
     await goHome();
     return true;
   }
-  const browser = findBrowser();
-  if (!browser) {
-    console.error('Nenhum navegador Chromium (Edge/Chrome) encontrado.');
-    return false;
+  const exePath = path.join(__dirname, 'ProjectTVUI.exe');
+  if (fs.existsSync(exePath)) {
+    tvProc = spawn(exePath, [], { detached: true, stdio: 'ignore' });
+    tvProc.unref();
+    return connectCDP(30);
   }
+  const browser = findBrowser();
+  if (!browser) return false;
   fs.mkdirSync(PROFILE_DIR, { recursive: true });
   const args = [
     `--app=http://127.0.0.1:${PORT}/tv`,
@@ -227,13 +267,17 @@ async function launchTVWindow() {
     broadcastState();
   });
   state.currentApp = 'home';
-  state.currentAppName = 'Home';
+  state.currentAppName = 'Início';
   const ok = await connectCDP(30);
   broadcastState();
   return ok;
 }
 
 async function closeTVWindow() {
+  if (EMBEDDED && cdpWs && cdpWs.readyState === WebSocket.OPEN) {
+    await cdpSend('Runtime.evaluate', { expression: 'window.close()' });
+    return;
+  }
   if (cdpWs && cdpWs.readyState === WebSocket.OPEN) {
     await cdpSend('Browser.close');
   }
@@ -248,26 +292,19 @@ async function closeTVWindow() {
 }
 
 async function goHome() {
-  if (!cdpWs || cdpWs.readyState !== WebSocket.OPEN) {
-    await launchTVWindow();
-    return;
-  }
+  await ensureCDP();
   if (defaultUA) {
     await cdpSend('Emulation.setUserAgentOverride', { userAgent: defaultUA });
   }
   state.currentApp = 'home';
-  state.currentAppName = 'Home';
+  state.currentAppName = 'Início';
   await cdpSend('Page.navigate', { url: `http://127.0.0.1:${PORT}/tv` });
   broadcastState();
 }
 
-async function openApp(appId) {
-  const app = APPS.find(a => a.id === appId);
-  if (!app) return;
-  if (!cdpWs || cdpWs.readyState !== WebSocket.OPEN) {
-    await launchTVWindow();
-  }
-  if (app.mode === 'youtube-tv') {
+async function openUrl(url, mode = 'spatial', label = 'App', appId = 'custom') {
+  await ensureCDP();
+  if (mode === 'youtube-tv') {
     await cdpSend('Emulation.setUserAgentOverride', {
       userAgent: YOUTUBE_TV_UA,
       platform: 'Linux'
@@ -275,15 +312,19 @@ async function openApp(appId) {
   } else if (defaultUA) {
     await cdpSend('Emulation.setUserAgentOverride', { userAgent: defaultUA });
   }
-  state.currentApp = app.id;
-  state.currentAppName = app.name;
-  await cdpSend('Page.navigate', { url: app.url });
-  if (app.mode === 'spatial') {
-    setTimeout(() => {
-      cdpSend('Runtime.evaluate', { expression: TV_NAV_SCRIPT });
-    }, 1800);
-  }
+  state.currentApp = appId;
+  state.currentAppName = label;
+  await cdpSend('Page.navigate', { url });
+  setTimeout(() => {
+    cdpSend('Runtime.evaluate', { expression: TV_NAV_SCRIPT });
+  }, 1600);
   broadcastState();
+}
+
+async function openApp(appId) {
+  const app = APPS.find(a => a.id === appId);
+  if (!app) return;
+  await openUrl(app.url, app.mode, app.name, app.id);
 }
 
 const KEY_MAP = {
@@ -332,66 +373,38 @@ async function handleVoiceCommand(rawText) {
   }
   if (lower === 'voltar') return handleRemoteCommand({ cmd: 'back' });
 
-  // YouTube with search / channel
   const ytMatch = lower.match(/youtube.*?(?:no canal d[oa]|canal d[oa]|pesquisar|buscar|coloca|ver|assistir)\s+(.+)/i)
     || lower.match(/(?:pesquisar|buscar|procurar)\s+(.+?)\s+no youtube/i);
   if (ytMatch && ytMatch[1]) {
-    const query = ytMatch[1].trim();
-    if (!cdpWs || cdpWs.readyState !== WebSocket.OPEN) await launchTVWindow();
-    await cdpSend('Emulation.setUserAgentOverride', { userAgent: YOUTUBE_TV_UA, platform: 'Linux' });
-    state.currentApp = 'youtube';
-    state.currentAppName = `YouTube • ${query}`;
-    await cdpSend('Page.navigate', { url: `https://www.youtube.com/tv#/search?q=${encodeURIComponent(query)}` });
-    broadcastState();
-    return;
+    const q = ytMatch[1].trim();
+    return openUrl(`https://www.youtube.com/tv#/search?q=${encodeURIComponent(q)}`, 'youtube-tv', `YouTube • ${q}`, 'youtube');
   }
 
-  // Netflix with search
   const nfMatch = lower.match(/netflix.*?(?:pesquisar|buscar|assistir|ver|coloca)\s+(.+)/i)
     || lower.match(/(?:pesquisar|buscar|assistir|ver)\s+(.+?)\s+na netflix/i);
   if (nfMatch && nfMatch[1]) {
-    const query = nfMatch[1].trim();
-    if (!cdpWs || cdpWs.readyState !== WebSocket.OPEN) await launchTVWindow();
-    if (defaultUA) await cdpSend('Emulation.setUserAgentOverride', { userAgent: defaultUA });
-    state.currentApp = 'netflix';
-    state.currentAppName = `Netflix • ${query}`;
-    await cdpSend('Page.navigate', { url: `https://www.netflix.com/search?q=${encodeURIComponent(query)}` });
-    broadcastState();
-    return;
+    const q = nfMatch[1].trim();
+    return openUrl(`https://www.netflix.com/search?q=${encodeURIComponent(q)}`, 'spatial', `Netflix • ${q}`, 'netflix');
   }
 
-  // Spotify with search
   const spMatch = lower.match(/spotify.*?(?:tocar|pesquisar|buscar|ouvir)\s+(.+)/i);
   if (spMatch && spMatch[1]) {
-    const query = spMatch[1].trim();
-    if (!cdpWs || cdpWs.readyState !== WebSocket.OPEN) await launchTVWindow();
-    if (defaultUA) await cdpSend('Emulation.setUserAgentOverride', { userAgent: defaultUA });
-    state.currentApp = 'spotify';
-    state.currentAppName = `Spotify • ${query}`;
-    await cdpSend('Page.navigate', { url: `https://open.spotify.com/search/${encodeURIComponent(query)}` });
-    broadcastState();
-    return;
+    const q = spMatch[1].trim();
+    return openUrl(`https://open.spotify.com/search/${encodeURIComponent(q)}`, 'spatial', `Spotify • ${q}`, 'spotify');
   }
 
-  // Direct app launches
-  if (lower.includes('youtube')) return openApp('youtube');
-  if (lower.includes('netflix')) return openApp('netflix');
-  if (lower.includes('disney')) return openApp('disney');
-  if (lower.includes('prime')) return openApp('prime');
-  if (lower.includes('max') || lower.includes('hbo')) return openApp('max');
-  if (lower.includes('spotify')) return openApp('spotify');
+  for (const app of APPS) {
+    if (lower.includes(app.id) || lower.includes(app.name.toLowerCase())) {
+      return openApp(app.id);
+    }
+  }
+  if (lower.includes('hbo')) return openApp('max');
 
-  // Default fallback: search directly on YouTube TV
-  if (!cdpWs || cdpWs.readyState !== WebSocket.OPEN) await launchTVWindow();
-  await cdpSend('Emulation.setUserAgentOverride', { userAgent: YOUTUBE_TV_UA, platform: 'Linux' });
-  state.currentApp = 'youtube';
-  state.currentAppName = `YouTube • ${text}`;
-  await cdpSend('Page.navigate', { url: `https://www.youtube.com/tv#/search?q=${encodeURIComponent(text)}` });
-  broadcastState();
+  return openUrl(`https://www.youtube.com/tv#/search?q=${encodeURIComponent(text)}`, 'youtube-tv', `YouTube • ${text}`, 'youtube');
 }
 
 async function handleRemoteCommand(msg) {
-  const { cmd, appId, text, dx, dy } = msg;
+  const { cmd, appId, url, mode, label, text, dx, dy } = msg;
   if (cmd === 'voice' && typeof text === 'string') return handleVoiceCommand(text);
   if (cmd === 'vol_up') return sendWinCmd('VOL_UP');
   if (cmd === 'vol_down') return sendWinCmd('VOL_DOWN');
@@ -404,27 +417,27 @@ async function handleRemoteCommand(msg) {
   if (cmd === 'exit') return closeTVWindow();
   if (cmd === 'reopen') return launchTVWindow();
   if (cmd === 'open_app' && appId) return openApp(appId);
+  if (cmd === 'open_url' && url) return openUrl(url, mode || 'spatial', label || 'Streaming', appId || 'custom');
 
   if (cmd === 'type_text' && typeof text === 'string') {
+    await ensureCDP();
     if (cdpWs && cdpWs.readyState === WebSocket.OPEN) {
       await cdpSend('Input.insertText', { text });
     }
     return;
   }
 
-  // Forward to TV Home UI directly when on Home
   if (state.currentApp === 'home') {
     broadcastToTV({ type: 'nav', cmd });
     return;
   }
 
-  // On YouTube TV, native Leanback handles CDP keys directly
+  await ensureCDP();
   if (state.currentApp === 'youtube') {
     await dispatchCDPKey(cmd);
     return;
   }
 
-  // On Netflix / Disney+ / Prime / Max, run Spatial Nav + fallback CDP key
   if (cdpWs && cdpWs.readyState === WebSocket.OPEN) {
     await cdpSend('Runtime.evaluate', {
       expression: `window.__PC_TVBOX_CMD__ && window.__PC_TVBOX_CMD__(${JSON.stringify(cmd)})`
@@ -432,7 +445,6 @@ async function handleRemoteCommand(msg) {
   }
 }
 
-// HTTP Server
 const MIME = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'application/javascript; charset=utf-8',
@@ -448,6 +460,17 @@ const MIME = {
   '.webm': 'video/webm'
 };
 
+function readJsonBody(req) {
+  return new Promise((resolve) => {
+    const chunks = [];
+    req.on('data', c => chunks.push(c));
+    req.on('end', () => {
+      try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8'))); }
+      catch { resolve({}); }
+    });
+  });
+}
+
 const server = http.createServer(async (req, res) => {
   const urlPath = (req.url || '/').split('?')[0];
 
@@ -462,6 +485,40 @@ const server = http.createServer(async (req, res) => {
       : null;
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
     return res.end(JSON.stringify({ ...state, remoteUrl, apkUrl, qrSvg, apps: APPS, wallpaper }));
+  }
+
+  if (urlPath === '/api/apps' && req.method === 'POST') {
+    const body = await readJsonBody(req);
+    const name = String(body.name || '').trim();
+    let url = String(body.url || '').trim();
+    if (!name || !url) {
+      res.writeHead(400, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ ok: false, error: 'Nome e URL obrigatórios' }));
+    }
+    if (!/^https?:\/\//i.test(url)) url = 'https://' + url;
+    const id = name.toLowerCase().replace(/[^a-z0-9]+/g, '') + '_' + Date.now().toString(36).slice(-3);
+    const newApp = {
+      id,
+      name,
+      subtitle: 'Aplicativo personalizado',
+      url,
+      mode: 'spatial',
+      accent: body.accent || '#3b82f6',
+      circleBg: body.circleBg || '#1e293b',
+      custom: true
+    };
+    APPS.push(newApp);
+    saveApps(APPS);
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    return res.end(JSON.stringify({ ok: true, apps: APPS }));
+  }
+
+  if (urlPath.startsWith('/api/apps/') && req.method === 'DELETE') {
+    const delId = urlPath.replace('/api/apps/', '');
+    APPS = APPS.filter(a => a.id !== delId || !a.custom);
+    saveApps(APPS);
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    return res.end(JSON.stringify({ ok: true, apps: APPS }));
   }
 
   if (urlPath === '/api/wallpaper' && req.method === 'DELETE') {
@@ -565,14 +622,23 @@ wss.on('connection', (ws) => {
   });
 });
 
+// UDP Auto-Discovery responder on port 3741 (works over Wi-Fi & USB Tethering)
+const udpServer = dgram.createSocket('udp4');
+udpServer.on('message', (msg, rinfo) => {
+  if (msg.toString().trim() === 'PROJECT_TV_DISCOVER') {
+    const reply = Buffer.from(`PROJECT_TV_HERE:${PORT}`);
+    udpServer.send(reply, rinfo.port, rinfo.address);
+  }
+});
+udpServer.on('error', () => {});
+udpServer.bind(3741, '0.0.0.0');
+
 server.listen(PORT, '0.0.0.0', async () => {
   const ip = getLocalIP();
-  console.log(`\n========================================`);
-  console.log(`  PC TV BOX - Central de Mídia`);
-  console.log(`  TV UI:    http://127.0.0.1:${PORT}/tv`);
-  console.log(`  Controle: http://${ip}:${PORT}/remote`);
-  console.log(`========================================\n`);
-  if (!NO_LAUNCH) {
+  console.log(`Project TV UI ativo | TV: http://127.0.0.1:${PORT}/tv | Controle: http://${ip}:${PORT}/remote`);
+  if (EMBEDDED) {
+    setTimeout(() => connectCDP(40), 700);
+  } else if (!NO_LAUNCH) {
     await launchTVWindow();
   }
 });
